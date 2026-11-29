@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import GatewayOptionSelector from '@/components/checkout/GatewayOptionSelector'
 import { checkoutApi, type PublicMerchantProfile } from '@/lib/checkoutApi'
 import { useTranslation } from '@/context/LanguageContext'
 
@@ -38,6 +39,7 @@ export default function Checkout() {
   const sessionIdParam = searchParams.get('session_id')
 
   const [merchantProfile, setMerchantProfile] = useState<PublicMerchantProfile | null>(null)
+  const [selectedGateway, setSelectedGateway] = useState<'marketplace' | 'leads' | '1pay' | ''>('')
   const [profileLoading, setProfileLoading] = useState(false)
   const [customerEmail, setCustomerEmail] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -56,6 +58,8 @@ export default function Checkout() {
         const profile = await checkoutApi.getPublicMerchant(refParam)
         if (active && profile) {
           setMerchantProfile(profile)
+          const initialGateway = profile.defaultGateway || profile.availableGateways?.[0]?.id || ''
+          setSelectedGateway(initialGateway)
         }
       } catch {
         // Fallback gracefully
@@ -83,6 +87,7 @@ export default function Checkout() {
         orderId: orderIdParam,
         customerEmail: customerEmail.trim() || undefined,
         productName: merchantProfile ? `${merchantProfile.businessName} Purchase` : `Order #${orderIdParam}`,
+        bridge: selectedGateway || undefined,
       })
 
       if (res.checkoutUrl) {
@@ -250,6 +255,12 @@ export default function Checkout() {
                 </span>
               </div>
             </div>
+
+            <GatewayOptionSelector
+              options={merchantProfile?.availableGateways}
+              selected={selectedGateway}
+              onSelect={setSelectedGateway}
+            />
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">

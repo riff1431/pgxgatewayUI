@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { adminApi, type ApplicationItem } from '@/lib/adminApi'
 import type { KycDocumentItem } from './DocumentViewerModal'
+import MerchantGatewayConfigCard from './MerchantGatewayConfigCard'
 
 // Helper function to format timestamp in Eastern Time (ET / EST / EDT)
 function formatEasternTime(dateInput?: string | Date | null): string {
@@ -125,8 +126,6 @@ export default function ApplicationReviewModal({
 
   // Bridge Routing & Risk Sharding Profile State
   const [selectedBridge, setSelectedBridge] = useState<'marketplace' | 'leads' | '1pay'>(app?.assignedBridge || 'marketplace')
-  const [bridgeUpdating, setBridgeUpdating] = useState(false)
-  const [bridgeUpdatedMsg, setBridgeUpdatedMsg] = useState<string | null>(null)
 
   const bridgeDisplayMap: Record<'marketplace' | 'leads' | '1pay', { short: string; full: string }> = {
     marketplace: { short: 'PGX MarketPlace (#1)', full: 'PGX MarketPlace (Stripe #1)' },
@@ -139,25 +138,6 @@ export default function ApplicationReviewModal({
       setSelectedBridge(app.assignedBridge)
     }
   }, [app?.assignedBridge])
-
-  const handleUpdateBridge = async (targetBridge: 'marketplace' | 'leads' | '1pay') => {
-    if (!app || bridgeUpdating || targetBridge === selectedBridge) return
-    setBridgeUpdating(true)
-    setBridgeUpdatedMsg(null)
-    try {
-      const res = await adminApi.updateMerchantBridge(app._id, targetBridge)
-      if (res.success) {
-        setSelectedBridge(targetBridge)
-        app.assignedBridge = targetBridge
-        setBridgeUpdatedMsg(`Routing updated to ${bridgeDisplayMap[targetBridge].full}`)
-        setTimeout(() => setBridgeUpdatedMsg(null), 3000)
-      }
-    } catch (err: unknown) {
-      console.error('Failed to update bridge profile:', err)
-    } finally {
-      setBridgeUpdating(false)
-    }
-  }
 
   // Disburse Daily Payout / Settlement State
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false)
@@ -1111,100 +1091,17 @@ export default function ApplicationReviewModal({
                 </div>
               )}
 
-              {/* E-Commerce Bridge Routing & Risk Sharding (Platform Super Admin & Root Admin Only) */}
-              {isSuperAdmin && (
-                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#081232] border border-cyan-500/30 space-y-3 shadow-[0_0_15px_rgba(0,240,255,0.1)]">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pb-2 border-b border-cyan-500/15">
-                    <span className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <Server className="h-4 w-4 text-cyan-400" />
-                      <span>E-Commerce Bridge Routing & Risk Sharding</span>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
-                        Active: {bridgeDisplayMap[selectedBridge].full}
-                      </span>
-                      {bridgeUpdatedMsg && (
-                        <span className="text-[10px] font-bold text-emerald-400 animate-fade-in">
-                          {bridgeUpdatedMsg}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <button
-                      type="button"
-                      disabled={bridgeUpdating}
-                      onClick={() => handleUpdateBridge('marketplace')}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        selectedBridge === 'marketplace'
-                          ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-[0_0_12px_rgba(0,240,255,0.25)]'
-                          : 'bg-[#040817] border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-bold text-xs">
-                        <span className="flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${selectedBridge === 'marketplace' ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'}`} />
-                          PGX MarketPlace (Bridge 1)
-                        </span>
-                        <span className="text-[10px] font-mono text-cyan-400">Stripe #1</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                        SaaS, Digital Software, Developer Licenses & Digital Goods (pgxmarketplace.shop)
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={bridgeUpdating}
-                      onClick={() => handleUpdateBridge('leads')}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        selectedBridge === 'leads'
-                          ? 'bg-amber-500/20 border-amber-400 text-white shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                          : 'bg-[#040817] border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-bold text-xs">
-                        <span className="flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${selectedBridge === 'leads' ? 'bg-amber-400 animate-pulse' : 'bg-slate-600'}`} />
-                          PGX Leads (Bridge 2)
-                        </span>
-                        <span className="text-[10px] font-mono text-amber-400">Stripe #2</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                        B2B Intelligence, Verified Prospect Packs, Lead Databases (pgxleads.shop)
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={bridgeUpdating}
-                      onClick={() => handleUpdateBridge('1pay')}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                        selectedBridge === '1pay'
-                          ? 'bg-emerald-500/20 border-emerald-400 text-white shadow-[0_0_12px_rgba(16,185,129,0.25)]'
-                          : 'bg-[#040817] border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-bold text-xs">
-                        <span className="flex items-center gap-1.5">
-                          <span className={`w-2 h-2 rounded-full ${selectedBridge === '1pay' ? 'bg-emerald-400 animate-pulse' : 'bg-slate-600'}`} />
-                          1pay.cx (Bridge 3)
-                        </span>
-                        <span className="text-[10px] font-mono text-emerald-400">High-Risk #3</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                        Card-to-Crypto hosted checkout for high-risk verticals (api.1pay.cx)
-                      </p>
-                    </button>
-                  </div>
-                  {bridgeUpdating && (
-                    <div className="flex items-center gap-2 text-[11px] text-cyan-300">
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                      <span>Updating merchant bridge routing...</span>
-                    </div>
-                  )}
-                </div>
+              {/* Multi-Gateway Routing & Per-Processor Rules (Platform Super Admin & Root Admin Only) */}
+              {isSuperAdmin && app && (
+                <MerchantGatewayConfigCard
+                  key={app._id}
+                  merchantId={app._id}
+                  assignedBridge={selectedBridge}
+                  gatewayConfigs={app.gatewayConfigs}
+                  onSaved={({ assignedBridge: nextPrimary }) => {
+                    setSelectedBridge(nextPrimary)
+                  }}
+                />
               )}
 
               {/* Underwriter Quick Tier Presets */}

@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import GatewayOptionSelector from '@/components/checkout/GatewayOptionSelector'
 import { checkoutApi, type PublicPaymentLinkData } from '@/lib/checkoutApi'
 import { useTranslation } from '@/context/LanguageContext'
 
@@ -23,6 +24,7 @@ export default function PayLinkPage() {
   const sessionIdParam = searchParams.get('session_id')
 
   const [data, setData] = useState<PublicPaymentLinkData | null>(null)
+  const [selectedGateway, setSelectedGateway] = useState<'marketplace' | 'leads' | '1pay' | ''>('')
   const [loading, setLoading] = useState(true)
   const [customerEmail, setCustomerEmail] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -37,7 +39,11 @@ export default function PayLinkPage() {
       setLoading(true)
       try {
         const res = await checkoutApi.getPublicPaymentLink(slug)
-        if (active) setData(res)
+        if (active) {
+          setData(res)
+          const initialGateway = res?.merchant?.defaultGateway || res?.merchant?.availableGateways?.[0]?.id || ''
+          setSelectedGateway(initialGateway)
+        }
       } catch {
         if (active) setData(null)
       } finally {
@@ -58,6 +64,7 @@ export default function PayLinkPage() {
     try {
       const res = await checkoutApi.createPaymentLinkCheckout(slug, {
         customerEmail: customerEmail.trim() || undefined,
+        bridge: selectedGateway || undefined,
       })
       if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl
@@ -207,19 +214,26 @@ export default function PayLinkPage() {
             )}
 
             {paymentLink.status === 'active' && (
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-300">
-                  {t('payLink.receiptEmailLabel')}
-                </label>
-                <Input
-                  type="email"
-                  dir="ltr"
-                  placeholder={t('payLink.receiptEmailPlaceholder')}
-                  value={customerEmail}
-                  onChange={(e) => setCustomerEmail(e.target.value)}
-                  className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+              <>
+                <GatewayOptionSelector
+                  options={merchant?.availableGateways}
+                  selected={selectedGateway}
+                  onSelect={setSelectedGateway}
                 />
-              </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-300">
+                    {t('payLink.receiptEmailLabel')}
+                  </label>
+                  <Input
+                    type="email"
+                    dir="ltr"
+                    placeholder={t('payLink.receiptEmailPlaceholder')}
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                  />
+                </div>
+              </>
             )}
           </CardContent>
 

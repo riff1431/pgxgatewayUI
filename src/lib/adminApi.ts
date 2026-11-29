@@ -129,6 +129,22 @@ export interface AdminStats {
 
 export type BridgeProfileType = 'marketplace' | 'leads' | '1pay'
 
+export interface MerchantGatewayRule {
+  enabled: boolean
+  label?: string
+  feeRate?: number
+  fixedFeeCents?: number
+  holdDays?: number
+  reserveRate?: number
+  reserveDays?: number
+}
+
+export interface MerchantGatewayConfigs {
+  marketplace?: MerchantGatewayRule
+  leads?: MerchantGatewayRule
+  onepay?: MerchantGatewayRule
+}
+
 export interface ApplicationItem {
   _id: string
   refId?: string
@@ -155,6 +171,7 @@ export interface ApplicationItem {
   applicationStatus: 'draft' | 'under_review' | 'approved' | 'rejected'
   accountMode?: 'trial' | 'live' | 'suspended'
   assignedBridge?: BridgeProfileType
+  gatewayConfigs?: MerchantGatewayConfigs
   trial?: {
     isActive: boolean
     startedAt?: string
@@ -489,6 +506,7 @@ export const adminApi = {
       approveMode?: 'trial' | 'live'
       trialHours?: number
       assignedBridge?: BridgeProfileType
+  gatewayConfigs?: MerchantGatewayConfigs
       offer?: {
         rate?: string
         volume?: string
@@ -508,10 +526,20 @@ export const adminApi = {
     })
   },
 
-  updateMerchantBridge: async (id: string, assignedBridge: BridgeProfileType) => {
-    return adminRequest<ApplicationItem>(`/admin/applications/${id}/bridge`, {
+  updateMerchantBridge: async (
+    id: string,
+    payload:
+      | BridgeProfileType
+      | { assignedBridge?: BridgeProfileType; gatewayConfigs?: MerchantGatewayConfigs }
+  ) => {
+    const bodyPayload = typeof payload === 'string' ? { assignedBridge: payload } : payload
+    return adminRequest<{
+      merchantId: string
+      assignedBridge: BridgeProfileType
+      gatewayConfigs?: MerchantGatewayConfigs
+    }>(`/admin/applications/${id}/bridge`, {
       method: 'PATCH',
-      body: JSON.stringify({ assignedBridge }),
+      body: JSON.stringify(bodyPayload),
     })
   },
 

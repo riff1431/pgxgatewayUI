@@ -777,7 +777,28 @@ export default function UnderwritingDesk({
                                 {app.industry?.replace('-', ' ') || 'General'}
                               </span>
                               {isSuperAdmin && (() => {
-                                const bridge = app.assignedBridge || 'marketplace'
+                                const cfgs = app.gatewayConfigs
+                                const enabledList: Array<'marketplace' | 'leads' | '1pay'> = []
+                                if (cfgs?.marketplace?.enabled) enabledList.push('marketplace')
+                                if (cfgs?.leads?.enabled) enabledList.push('leads')
+                                if (cfgs?.onepay?.enabled) enabledList.push('1pay')
+
+                                const shortLabel = (b: 'marketplace' | 'leads' | '1pay') =>
+                                  b === '1pay' ? '1pay #3' : b === 'leads' ? 'Leads #2' : 'Market #1'
+
+                                if (enabledList.length >= 2) {
+                                  const combined = enabledList.map(shortLabel).join(' + ')
+                                  return (
+                                    <span
+                                      className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/40"
+                                      title={`Multi-Gateway Active: ${combined}`}
+                                    >
+                                      {combined}
+                                    </span>
+                                  )
+                                }
+
+                                const bridge = enabledList[0] || app.assignedBridge || 'marketplace'
                                 const badgeMeta =
                                   bridge === '1pay'
                                     ? {

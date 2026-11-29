@@ -4,6 +4,12 @@ const API_BASE =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.PROD ? 'https://api.pgxgateway.com/api/v1' : 'http://localhost:5000/api/v1')
 
+export interface PublicGatewayOption {
+  id: 'marketplace' | 'leads' | '1pay'
+  label: string
+  description: string
+}
+
 export interface PublicMerchantProfile {
   refId: string
   businessName: string
@@ -11,6 +17,8 @@ export interface PublicMerchantProfile {
   website?: string
   isVerified: boolean
   avatarUrl?: string
+  availableGateways?: PublicGatewayOption[]
+  defaultGateway?: 'marketplace' | 'leads' | '1pay'
 }
 
 export interface CheckoutSessionResult {
@@ -71,6 +79,7 @@ export const checkoutApi = {
     productName?: string
     successUrl?: string
     cancelUrl?: string
+    bridge?: 'marketplace' | 'leads' | '1pay'
   }): Promise<CheckoutSessionResult> => {
     const res = await fetch(`${API_BASE}/checkout/session`, {
       method: 'POST',
@@ -114,7 +123,7 @@ export const checkoutApi = {
 
   createPaymentLinkCheckout: async (
     slug: string,
-    payload: { customerEmail?: string } = {}
+    payload: { customerEmail?: string; bridge?: 'marketplace' | 'leads' | '1pay' } = {}
   ): Promise<CheckoutSessionResult> => {
     const res = await fetch(`${API_BASE}/payment-links/public/${encodeURIComponent(slug.trim())}/checkout`, {
       method: 'POST',
