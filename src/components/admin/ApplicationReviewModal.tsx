@@ -146,6 +146,10 @@ export default function ApplicationReviewModal({
   const [payoutDestination, setPayoutDestination] = useState('')
   const [payoutReference, setPayoutReference] = useState('')
   const [payoutNotes, setPayoutNotes] = useState('')
+  const [useNowPaymentsApi, setUseNowPaymentsApi] = useState(false)
+  const [payoutCurrency, setPayoutCurrency] = useState('usdcmatic')
+  const [payout2FACode, setPayout2FACode] = useState('')
+  const [pendingVerifyBatchId, setPendingVerifyBatchId] = useState<string | null>(null)
   const [payoutSubmitting, setPayoutSubmitting] = useState(false)
   const [payoutSuccessMsg, setPayoutSuccessMsg] = useState<string | null>(null)
   const [payoutErrorMsg, setPayoutErrorMsg] = useState<string | null>(null)
@@ -164,17 +168,35 @@ export default function ApplicationReviewModal({
     setPayoutSuccessMsg(null)
 
     try {
-      await adminApi.recordMerchantPayout(app._id, {
+      const res = await adminApi.recordMerchantPayout(app._id, {
         amount: amt,
         method: payoutMethod,
         destination: payoutDestination.trim(),
-        reference: payoutReference.trim() || 'Daily Settlement Deposit',
+        reference: payoutReference.trim() || (useNowPaymentsApi ? 'NOWPayments Auto Payout' : 'Daily Settlement Deposit'),
         notes: payoutNotes.trim(),
+        useNowPayments: payoutMethod === 'crypto_usdc' && useNowPaymentsApi,
+        currency: payoutMethod === 'crypto_usdc' && useNowPaymentsApi ? payoutCurrency : undefined,
+        verificationCode: payoutMethod === 'crypto_usdc' && useNowPaymentsApi && payout2FACode.trim()
+          ? payout2FACode.trim()
+          : undefined,
       })
 
+      const respMeta = res as { requires2FAVerification?: boolean; batchId?: string; message?: string }
+      if (respMeta.requires2FAVerification && respMeta.batchId) {
+        setPendingVerifyBatchId(respMeta.batchId)
+        setPayoutSuccessMsg(
+          respMeta.message ||
+            `Payout batch ${respMeta.batchId} created! Enter your 6-digit NOWPayments 2FA code below to verify.`
+        )
+        return
+      }
+
       setPayoutSuccessMsg(
-        `Successfully recorded daily deposit of $${amt.toFixed(2)} for ${app.legalName || app.fullName}!`
+        respMeta.message ||
+          `Successfully recorded daily deposit of $${amt.toFixed(2)} for ${app.legalName || app.fullName}!`
       )
+      setPendingVerifyBatchId(null)
+      setPayout2FACode('')
       if (app.balance) {
         app.balance.netBalance = Math.max(0, (app.balance.netBalance || 0) - amt)
       }
@@ -184,6 +206,29 @@ export default function ApplicationReviewModal({
       }, 2000)
     } catch (err: unknown) {
       setPayoutErrorMsg(err instanceof Error ? err.message : 'Failed to record payout.')
+    } finally {
+      setPayoutSubmitting(false)
+    }
+  }
+
+  const handleVerifyPendingBatch = async () => {
+    if (!pendingVerifyBatchId || !payout2FACode.trim()) {
+      setPayoutErrorMsg('Enter your 6-digit NOWPayments 2FA verification code.')
+      return
+    }
+    setPayoutSubmitting(true)
+    setPayoutErrorMsg(null)
+    try {
+      await adminApi.verifyNowPaymentsPayout(pendingVerifyBatchId, payout2FACode.trim())
+      setPayoutSuccessMsg(`Batch ${pendingVerifyBatchId} verified and dispatched via NOWPayments!`)
+      setPendingVerifyBatchId(null)
+      setPayout2FACode('')
+      setTimeout(() => {
+        setIsPayoutModalOpen(false)
+        setPayoutSuccessMsg(null)
+      }, 2000)
+    } catch (err: unknown) {
+      setPayoutErrorMsg(err instanceof Error ? err.message : '2FA verification failed.')
     } finally {
       setPayoutSubmitting(false)
     }
@@ -1676,20 +1721,98 @@ export default function ApplicationReviewModal({
                     />
                   </div>
 
+                  {/* NOWPayments Live Transfer Option (Crypto only) */}
+                  {payoutMethod === 'crypto_usdc' && (
+                    <div className="p-3 rounded-xl bg-indigo-950/30 border border-indigo-500/35 space-y-2.5">
+                      <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={useNowPaymentsApi}
+                          onChange={(e) => setUseNowPaymentsApi(e.target.checked)}
+                          className="accent-indigo-400 w-4 h-4 cursor-pointer"
+                        />
+                        <span className="text-xs font-bold text-indigo-200">
+                          Send Live Crypto via NOWPayments Custody API
+                        </span>
+                      </label>
+                      {useNowPaymentsApi && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-300 font-semibold block">
+                              Coin / Network
+                            </label>
+                            <select
+                              value={payoutCurrency}
+                              onChange={(e) => setPayoutCurrency(e.target.value)}
+                              className="w-full rounded-lg border border-indigo-500/40 bg-[#060c24] px-2.5 py-2 text-white font-mono text-xs focus:outline-none"
+                            >
+                              <option value="usdcmatic">USDC Polygon (usdcmatic)</option>
+                              <option value="usdc">USDC ERC-20 (usdc)</option>
+                              <option value="usdttrc20">USDT TRC-20 (usdttrc20)</option>
+                              <option value="usdcsol">USDC Solana (usdcsol)</option>
+                              <option value="usdcbsc">USDC BEP-20 (usdcbsc)</option>
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-300 font-semibold block">
+                              2FA Code (If Enabled)
+                            </label>
+                            <input
+                              type="text"
+                              value={payout2FACode}
+                              onChange={(e) => setPayout2FACode(e.target.value)}
+                              placeholder="Optional 6-digit code"
+                              className="w-full rounded-lg border border-indigo-500/40 bg-[#060c24] px-2.5 py-2 text-white font-mono text-xs focus:outline-none"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Reference / TxID Input */}
                   <div className="space-y-1.5">
                     <label className="text-slate-300 font-semibold">
-                      Wire MT103 Ref / Crypto TxID
+                      Wire MT103 Ref / Crypto TxID {useNowPaymentsApi && payoutMethod === 'crypto_usdc' ? '(Auto-generated)' : ''}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={!(useNowPaymentsApi && payoutMethod === 'crypto_usdc')}
                       value={payoutReference}
                       onChange={(e) => setPayoutReference(e.target.value)}
-                      placeholder="e.g. FED-WIRE-992144 or 0x8a92f..."
+                      placeholder={
+                        useNowPaymentsApi && payoutMethod === 'crypto_usdc'
+                          ? 'Auto-filled by NOWPayments batch ID'
+                          : 'e.g. FED-WIRE-992144 or 0x8a92f...'
+                      }
                       className="w-full rounded-xl border border-emerald-500/40 bg-[#060c24] px-3.5 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 font-mono text-xs"
                     />
                   </div>
+
+                  {pendingVerifyBatchId && (
+                    <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-2">
+                      <p className="text-[11px] text-amber-200 font-semibold">
+                        Batch <span className="font-mono">{pendingVerifyBatchId}</span> requires 2FA verification:
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={payout2FACode}
+                          onChange={(e) => setPayout2FACode(e.target.value)}
+                          placeholder="Enter 6-digit 2FA code"
+                          className="flex-1 rounded-lg border border-amber-400/50 bg-[#060c24] px-3 py-1.5 text-white font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={payoutSubmitting}
+                          onClick={() => void handleVerifyPendingBatch()}
+                          className="px-3.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                        >
+                          Verify Batch
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Notes Input */}
                   <div className="space-y-1.5">

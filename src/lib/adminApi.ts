@@ -775,12 +775,46 @@ export const adminApi = {
       destination?: string
       reference?: string
       notes?: string
+      useNowPayments?: boolean
+      currency?: string
+      verificationCode?: string
     }
   ) => {
-    return adminRequest<{ message: string; data?: unknown }>(`/admin/merchants/${merchantId}/payout`, {
+    return adminRequest<{
+      message?: string
+      data?: unknown
+      requires2FAVerification?: boolean
+      batchId?: string
+    }>(`/admin/merchants/${merchantId}/payout`, {
       method: 'POST',
       body: JSON.stringify(payload),
     })
+  },
+
+  verifyNowPaymentsPayout: async (batchId: string, verificationCode: string) => {
+    return adminRequest<{ message: string; data?: unknown }>(
+      `/admin/payouts/${encodeURIComponent(batchId)}/verify`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ verificationCode }),
+      }
+    )
+  },
+
+  getNowPaymentsBalance: async () => {
+    return adminRequest<Record<string, { amount?: number; pendingAmount?: number }>>(
+      '/admin/payouts/nowpayments-balance',
+      { method: 'GET' }
+    )
+  },
+
+  runNowPaymentsAutoPayoutCycle: async () => {
+    return adminRequest<{
+      evaluatedMerchants: number
+      dispatched: number
+      skipped: number
+      errors: Array<{ merchantRefId: string; error: string }>
+    }>('/admin/payouts/run-auto-cycle', { method: 'POST' })
   },
 
   // Two-Way Direct Messaging with Merchants

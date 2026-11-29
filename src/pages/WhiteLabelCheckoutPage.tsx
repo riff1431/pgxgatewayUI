@@ -44,6 +44,8 @@ export default function WhiteLabelCheckoutPage() {
 
   const [activeTab, setActiveTab] = useState<PaymentTab>('card')
   const [buyerEmail, setBuyerEmail] = useState('')
+  const [selectedCardProvider, setSelectedCardProvider] = useState<string>('')
+  const [triedCardProviders, setTriedCardProviders] = useState<string[]>([])
   const [cardResolving, setCardResolving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -53,6 +55,8 @@ export default function WhiteLabelCheckoutPage() {
   const [copiedField, setCopiedField] = useState<'address' | 'amount' | null>(null)
 
   const [simulating, setSimulating] = useState(false)
+
+  const getTriedStorageKey = useCallback((id: string) => `pgx_tried_card_rails_${id}`, [])
 
   const applyPaymentSnapshot = useCallback(
     (wlData: WhiteLabelPaymentInfo, pgxStatus: { status?: string } | null) => {
@@ -68,11 +72,31 @@ export default function WhiteLabelCheckoutPage() {
       if (wlData.cardProviders.length === 0 && wlData.cryptoAssets.length > 0) {
         setActiveTab('crypto')
       }
+      if (wlData.cardProviders.length > 0) {
+        let savedTried: string[] = []
+        try {
+          const raw = window.sessionStorage.getItem(getTriedStorageKey(wlData.id))
+          if (raw) {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) {
+              savedTried = parsed.filter((x): x is string => typeof x === 'string')
+            }
+          }
+        } catch {
+          // Ignore storage restrictions
+        }
+        setTriedCardProviders(savedTried)
+        setSelectedCardProvider((prev) => {
+          if (prev && wlData.cardProviders.some((p) => p.id === prev)) return prev
+          const nextUntried = wlData.cardProviders.find((p) => !savedTried.includes(p.id))
+          return (nextUntried || wlData.cardProviders[0]).id
+        })
+      }
       if (wlData.cryptoAssets.length > 0) {
         setSelectedAsset((prev) => prev || wlData.cryptoAssets[0].id)
       }
     },
-    []
+    [getTriedStorageKey]
   )
 
   const refreshPaymentState = useCallback(async () => {
@@ -144,9 +168,20 @@ export default function WhiteLabelCheckoutPage() {
         apiBase,
         payment.id,
         payment.cardProviders,
-        buyerEmail
+        buyerEmail,
+        selectedCardProvider || undefined
       )
       if (outcome.url) {
+        const usedId = outcome.providerId || selectedCardProvider
+        if (usedId) {
+          const updatedTried = Array.from(new Set([...triedCardProviders, usedId]))
+          setTriedCardProviders(updatedTried)
+          try {
+            window.sessionStorage.setItem(getTriedStorageKey(payment.id), JSON.stringify(updatedTried))
+          } catch {
+            // Ignore storage restrictions
+          }
+        }
         window.location.assign(outcome.url)
         return
       }
@@ -454,6 +489,57 @@ export default function WhiteLabelCheckoutPage() {
                     {payment.cardsDegraded && (
                       <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-200 text-xs">
                         Card networks are experiencing heavy volume. Crypto settlement is available for instant confirmation.
+                      </div>
+                    )}
+
+                    {payment.cardProviders.length > 1 && (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="text-xs font-medium text-slate-300 block">
+                            Card checkout rail
+                          </label>
+                          <span className="text-[11px] text-slate-400">
+                            {payment.cardProviders.length} options available
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {payment.cardProviders.map((provider, idx) => {
+                            const isSelected = (selectedCardProvider || payment.cardProviders[0]?.id) === provider.id
+                            const wasTried = triedCardProviders.includes(provider.id)
+                            return (
+                              <button
+                                key={provider.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCardProvider(provider.id)
+                                  setActionError(null)
+                                }}
+                                className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                                  isSelected
+                                    ? 'bg-[#162038] border-white/30 text-white'
+                                    : 'bg-[#070b14] border-white/[0.08] text-slate-300 hover:border-white/20'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-medium truncate">
+                                    {provider.name || `Card Rail ${idx + 1}`}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400">
+                                    {wasTried ? 'Previously opened' : idx === 0 ? 'Primary rail' : 'Backup rail'}
+                                  </div>
+                                </div>
+                                {isSelected && (
+                                  <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        {triedCardProviders.length > 0 && (
+                          <p className="text-[11px] text-slate-400 leading-relaxed">
+                            Had trouble or verification prompts on the previous rail? We automatically selected the next available card processor above, or you can switch to Crypto.
+                          </p>
+                        )}
                       </div>
                     )}
 

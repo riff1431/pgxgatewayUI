@@ -9,11 +9,14 @@ import {
   ExternalLink,
   KeyRound,
   Webhook,
+  Coins,
+  RefreshCw,
 } from 'lucide-react'
 import {
   fetchPlatformSettings,
   updatePlatformSettings,
 } from '@/lib/setupApi'
+import { adminApi } from '@/lib/adminApi'
 
 interface PlatformSettingsTabProps {
   onSuccessToast?: (title: string, desc: string) => void
@@ -55,6 +58,21 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [onePayCustomCheckoutApiBase, setOnePayCustomCheckoutApiBase] = useState('https://pay.pgxgateway.com/api')
   const [onePayCustomCheckoutFrontendBase, setOnePayCustomCheckoutFrontendBase] = useState('https://pgxgateway.com')
 
+  // NOWPayments Automated Crypto Payout Credentials (stored in MongoDB)
+  const [npEnabled, setNpEnabled] = useState(false)
+  const [npConfigured, setNpConfigured] = useState(false)
+  const [npAutoPayoutEnabled, setNpAutoPayoutEnabled] = useState(false)
+  const [npMinAutoPayoutUSD, setNpMinAutoPayoutUSD] = useState<number>(10)
+  const [npDefaultCurrency, setNpDefaultCurrency] = useState('usdcmatic')
+  const [npIpnCallbackUrl, setNpIpnCallbackUrl] = useState('https://api.pgxgateway.com/api/v1/webhooks/nowpayments')
+  const [npApiKey, setNpApiKey] = useState('')
+  const [npIpnSecret, setNpIpnSecret] = useState('')
+  const [npEmail, setNpEmail] = useState('')
+  const [npPassword, setNpPassword] = useState('')
+  const [npCheckingBal, setNpCheckingBal] = useState(false)
+  const [npBalanceText, setNpBalanceText] = useState<string | null>(null)
+  const [npRunningSweep, setNpRunningSweep] = useState(false)
+
   const loadSettings = useCallback(async () => {
     setLoading(true)
     try {
@@ -79,6 +97,20 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         setOnePayCustomCheckoutEnabled(Boolean(data.onePay.customCheckoutEnabled))
         setOnePayCustomCheckoutApiBase(data.onePay.customCheckoutApiBase || 'https://pay.pgxgateway.com/api')
         setOnePayCustomCheckoutFrontendBase(data.onePay.customCheckoutFrontendBase || 'https://pgxgateway.com')
+      }
+      if (data.nowPayments) {
+        setNpEnabled(Boolean(data.nowPayments.enabled))
+        setNpConfigured(Boolean(data.nowPayments.isConfigured))
+        setNpAutoPayoutEnabled(Boolean(data.nowPayments.autoPayoutEnabled))
+        setNpMinAutoPayoutUSD(data.nowPayments.minAutoPayoutUSD ?? 10)
+        setNpDefaultCurrency(data.nowPayments.defaultCurrency || 'usdcmatic')
+        setNpIpnCallbackUrl(
+          data.nowPayments.ipnCallbackUrl || 'https://api.pgxgateway.com/api/v1/webhooks/nowpayments'
+        )
+        setNpApiKey(data.nowPayments.apiKey || '')
+        setNpIpnSecret(data.nowPayments.ipnSecret || '')
+        setNpEmail(data.nowPayments.email || '')
+        setNpPassword(data.nowPayments.password || '')
       }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error connecting to backend'
@@ -113,6 +145,17 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           customCheckoutApiBase: onePayCustomCheckoutApiBase.trim(),
           customCheckoutFrontendBase: onePayCustomCheckoutFrontendBase.trim(),
         },
+        nowPayments: {
+          enabled: npEnabled,
+          autoPayoutEnabled: npAutoPayoutEnabled,
+          minAutoPayoutUSD: Number(npMinAutoPayoutUSD),
+          defaultCurrency: npDefaultCurrency.trim().toLowerCase(),
+          ipnCallbackUrl: npIpnCallbackUrl.trim(),
+          apiKey: npApiKey,
+          ipnSecret: npIpnSecret,
+          email: npEmail.trim().toLowerCase(),
+          password: npPassword,
+        },
       })
       if (updated?.onePay) {
         setOnePayEnabled(Boolean(updated.onePay.enabled))
@@ -128,6 +171,18 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         setOnePayCustomCheckoutFrontendBase(
           updated.onePay.customCheckoutFrontendBase || onePayCustomCheckoutFrontendBase
         )
+      }
+      if (updated?.nowPayments) {
+        setNpEnabled(Boolean(updated.nowPayments.enabled))
+        setNpConfigured(Boolean(updated.nowPayments.isConfigured))
+        setNpAutoPayoutEnabled(Boolean(updated.nowPayments.autoPayoutEnabled))
+        setNpMinAutoPayoutUSD(updated.nowPayments.minAutoPayoutUSD ?? npMinAutoPayoutUSD)
+        setNpDefaultCurrency(updated.nowPayments.defaultCurrency || npDefaultCurrency)
+        setNpIpnCallbackUrl(updated.nowPayments.ipnCallbackUrl || npIpnCallbackUrl)
+        setNpApiKey(updated.nowPayments.apiKey || '')
+        setNpIpnSecret(updated.nowPayments.ipnSecret || '')
+        setNpEmail(updated.nowPayments.email || '')
+        setNpPassword(updated.nowPayments.password || '')
       }
       onSuccessToast?.(
         'Platform Settings Updated',
@@ -494,6 +549,195 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
               />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Card 4: NOWPayments Automated Crypto Payouts (Custody Engine) */}
+      <div className="rounded-3xl bg-[#060b20]/90 border border-indigo-500/35 p-6 sm:p-8 space-y-6 w-full max-w-full min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-2xl bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+              <Coins className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <span>NOWPayments Automated Crypto Payouts</span>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+                    npConfigured && npEnabled
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800 text-slate-400 border-slate-700'
+                  }`}
+                >
+                  {npConfigured && npEnabled ? 'Connected in MongoDB' : 'Disabled'}
+                </span>
+              </h3>
+              <p className="text-xs text-slate-300">
+                Disburses matured merchant crypto balances directly from your NOWPayments Custody account.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-2 rounded-xl bg-[#030614] border border-indigo-500/30">
+              <input
+                type="checkbox"
+                checked={npEnabled}
+                onChange={(e) => setNpEnabled(e.target.checked)}
+                className="accent-indigo-400 w-4 h-4 cursor-pointer"
+              />
+              <span className="text-xs font-bold text-white">Enable Payouts</span>
+            </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-2 rounded-xl bg-[#030614] border border-emerald-500/30">
+              <input
+                type="checkbox"
+                checked={npAutoPayoutEnabled}
+                onChange={(e) => setNpAutoPayoutEnabled(e.target.checked)}
+                className="accent-emerald-400 w-4 h-4 cursor-pointer"
+              />
+              <span className="text-xs font-bold text-emerald-300">Daily Auto-Pay Cron</span>
+            </label>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">Default Payout Coin / Network</label>
+            <select
+              value={npDefaultCurrency}
+              onChange={(e) => setNpDefaultCurrency(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#030614] border border-indigo-500/30 text-white font-mono text-xs focus:outline-none"
+            >
+              <option value="usdcmatic">USDC (Polygon — usdcmatic)</option>
+              <option value="usdc">USDC (ERC-20 — usdc)</option>
+              <option value="usdttrc20">USDT (TRC-20 — usdttrc20)</option>
+              <option value="usdcsol">USDC (Solana — usdcsol)</option>
+              <option value="usdcbsc">USDC (BEP-20 — usdcbsc)</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">Min Auto-Payout (USD)</label>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={npMinAutoPayoutUSD}
+              onChange={(e) => setNpMinAutoPayoutUSD(Number(e.target.value))}
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-indigo-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">IPN Webhook URL</label>
+            <input
+              type="url"
+              value={npIpnCallbackUrl}
+              onChange={(e) => setNpIpnCallbackUrl(e.target.value)}
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-indigo-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">NOWPayments API Key</label>
+            <input
+              type="text"
+              value={npApiKey}
+              onChange={(e) => setNpApiKey(e.target.value)}
+              placeholder="Paste API key to rotate"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">IPN Secret Key</label>
+            <input
+              type="text"
+              value={npIpnSecret}
+              onChange={(e) => setNpIpnSecret(e.target.value)}
+              placeholder="Paste IPN secret to rotate"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">Custody Account Email</label>
+            <input
+              type="email"
+              value={npEmail}
+              onChange={(e) => setNpEmail(e.target.value)}
+              placeholder="account@example.com"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-200">Custody Account Password</label>
+            <input
+              type="password"
+              value={npPassword}
+              onChange={(e) => setNpPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-indigo-500/20">
+          <button
+            type="button"
+            disabled={npCheckingBal}
+            onClick={async () => {
+              setNpCheckingBal(true)
+              setNpBalanceText(null)
+              try {
+                const res = await adminApi.getNowPaymentsBalance()
+                if (res.success && res.data) {
+                  const entries = Object.entries(res.data)
+                    .filter(([, v]) => (v?.amount || 0) > 0 || (v?.pendingAmount || 0) > 0)
+                    .map(([k, v]) => `${k.toUpperCase()}: ${v?.amount ?? 0}`)
+                  setNpBalanceText(entries.length > 0 ? entries.join(' • ') : 'Custody Balance: 0.00 (Ready for Top-Up)')
+                } else {
+                  onErrorToast?.('Balance Check Failed', res.message || 'Check IP whitelist (2.25.150.87) & credentials')
+                }
+              } catch (err: unknown) {
+                onErrorToast?.('Balance Check Failed', err instanceof Error ? err.message : 'Unable to fetch balance')
+              } finally {
+                setNpCheckingBal(false)
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            {npCheckingBal ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            <span>Check Live Custody Balance</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={npRunningSweep || !npEnabled}
+            onClick={async () => {
+              setNpRunningSweep(true)
+              try {
+                const res = await adminApi.runNowPaymentsAutoPayoutCycle()
+                if (res.success) {
+                  onSuccessToast?.('Auto-Payout Sweep Complete', res.message || 'Payout sweep executed.')
+                } else {
+                  onErrorToast?.('Sweep Notice', res.message || 'Could not run auto-payout sweep.')
+                }
+              } catch (err: unknown) {
+                onErrorToast?.('Sweep Error', err instanceof Error ? err.message : 'Failed to run sweep')
+              } finally {
+                setNpRunningSweep(false)
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            {npRunningSweep ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Coins className="w-3.5 h-3.5" />}
+            <span>Run Auto-Payout Sweep Now</span>
+          </button>
+
+          {npBalanceText && (
+            <span className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg">
+              {npBalanceText}
+            </span>
+          )}
         </div>
       </div>
     </form>

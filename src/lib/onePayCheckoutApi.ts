@@ -123,11 +123,18 @@ export async function resolveCardAcrossProviders(
   apiBase: string,
   paymentId: string,
   providers: CardProviderItem[],
-  buyerEmail?: string
-): Promise<{ url?: string; shouldReload?: boolean; error?: string }> {
+  buyerEmail?: string,
+  preferredProviderId?: string
+): Promise<{ url?: string; providerId?: string; shouldReload?: boolean; error?: string }> {
   const base = normalizeBase(apiBase)
+  const ordered = preferredProviderId
+    ? [
+        ...providers.filter((p) => p.id === preferredProviderId),
+        ...providers.filter((p) => p.id !== preferredProviderId),
+      ]
+    : providers
 
-  for (const provider of providers) {
+  for (const provider of ordered) {
     const query = new URLSearchParams({ provider: provider.id })
     if (buyerEmail?.trim()) {
       query.set('email', buyerEmail.trim())
@@ -149,7 +156,7 @@ export async function resolveCardAcrossProviders(
     }
 
     if (data.url) {
-      return { url: data.url }
+      return { url: data.url, providerId: provider.id }
     }
 
     if (data.error !== 'provider_failed') {

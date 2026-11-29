@@ -115,6 +115,36 @@ export interface OnePaySettingsResponse {
   customCheckoutFrontendBase?: string
 }
 
+export interface NowPaymentsSettingsPayload {
+  apiKey?: string
+  publicKey?: string
+  ipnSecret?: string
+  email?: string
+  password?: string
+  ipnCallbackUrl?: string
+  defaultCurrency?: string
+  autoPayoutEnabled?: boolean
+  minAutoPayoutUSD?: number
+  enabled?: boolean
+}
+
+export interface NowPaymentsSettingsResponse {
+  apiKey: string
+  publicKey: string
+  ipnSecret: string
+  email: string
+  password: string
+  hasApiKey: boolean
+  hasIpnSecret: boolean
+  hasPassword: boolean
+  ipnCallbackUrl: string
+  defaultCurrency: string
+  autoPayoutEnabled: boolean
+  minAutoPayoutUSD: number
+  enabled: boolean
+  isConfigured: boolean
+}
+
 export interface UpdatePlatformSettingsPayload {
   siteName?: string
   setupFeePriceUSD?: number
@@ -129,6 +159,7 @@ export interface UpdatePlatformSettingsPayload {
     mode?: 'test' | 'live'
   }
   onePay?: OnePaySettingsPayload
+  nowPayments?: NowPaymentsSettingsPayload
 }
 
 export interface PlatformSettingsResponse {
@@ -147,6 +178,7 @@ export interface PlatformSettingsResponse {
     mode: 'test' | 'live'
   }
   onePay?: OnePaySettingsResponse
+  nowPayments?: NowPaymentsSettingsResponse
 }
 
 export interface AdminIntegrationMerchant {
