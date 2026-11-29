@@ -159,6 +159,34 @@ export default function WhiteLabelCheckoutPage() {
     return () => window.clearInterval(timer)
   }, [activeTab, apiBase, cryptoInvoice, paymentId, pgxSettled, refreshPaymentState])
 
+  useEffect(() => {
+    const handlePageShow = () => {
+      setCardResolving(false)
+      if (!payment || payment.cardProviders.length === 0) return
+      let savedTried: string[] = []
+      try {
+        const raw = window.sessionStorage.getItem(getTriedStorageKey(payment.id))
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (Array.isArray(parsed)) {
+            savedTried = parsed.filter((x): x is string => typeof x === 'string')
+          }
+        }
+      } catch {
+        // Ignore storage restrictions
+      }
+      if (savedTried.length > 0) {
+        setTriedCardProviders(savedTried)
+        const nextUntried = payment.cardProviders.find((p) => !savedTried.includes(p.id))
+        if (nextUntried) {
+          setSelectedCardProvider(nextUntried.id)
+        }
+      }
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [getTriedStorageKey, payment])
+
   const handlePayByCard = async () => {
     if (!payment || payment.cardProviders.length === 0) return
     setActionError(null)
@@ -176,12 +204,17 @@ export default function WhiteLabelCheckoutPage() {
         if (usedId) {
           const updatedTried = Array.from(new Set([...triedCardProviders, usedId]))
           setTriedCardProviders(updatedTried)
+          const nextUntried = payment.cardProviders.find((p) => !updatedTried.includes(p.id))
+          if (nextUntried) {
+            setSelectedCardProvider(nextUntried.id)
+          }
           try {
             window.sessionStorage.setItem(getTriedStorageKey(payment.id), JSON.stringify(updatedTried))
           } catch {
             // Ignore storage restrictions
           }
         }
+        setCardResolving(false)
         window.location.assign(outcome.url)
         return
       }
@@ -492,56 +525,82 @@ export default function WhiteLabelCheckoutPage() {
                       </div>
                     )}
 
-                    {payment.cardProviders.length > 1 && (
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="text-xs font-medium text-slate-300 block">
-                            Card checkout rail
-                          </label>
-                          <span className="text-[11px] text-slate-400">
-                            {payment.cardProviders.length} options available
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          {payment.cardProviders.map((provider, idx) => {
-                            const isSelected = (selectedCardProvider || payment.cardProviders[0]?.id) === provider.id
-                            const wasTried = triedCardProviders.includes(provider.id)
-                            return (
-                              <button
-                                key={provider.id}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedCardProvider(provider.id)
-                                  setActionError(null)
-                                }}
-                                className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
-                                  isSelected
-                                    ? 'bg-[#162038] border-white/30 text-white'
-                                    : 'bg-[#070b14] border-white/[0.08] text-slate-300 hover:border-white/20'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-medium truncate">
-                                    {provider.name || `Card Rail ${idx + 1}`}
+                    {payment.cardProviders.length > 1 && (() => {
+                      const recommendedNext =
+                        triedCardProviders.length > 0
+                          ? payment.cardProviders.find((p) => !triedCardProviders.includes(p.id))
+                          : undefined
+                      return (
+                        <div className="space-y-2.5">
+                          {triedCardProviders.length > 0 && (
+                            <div className="p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/30 text-emerald-200 text-xs leading-relaxed">
+                              {recommendedNext ? (
+                                <>
+                                  Card declined or stuck on verification? We recommend trying{' '}
+                                  <strong className="text-white">{recommendedNext.name}</strong> next, or choose any other rail below.
+                                </>
+                              ) : (
+                                <>
+                                  Still having trouble with card rails? Try another card option below or switch to Crypto for instant confirmation.
+                                </>
+                              )}
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-xs font-medium text-slate-300 block">
+                              Choose card checkout rail
+                            </label>
+                            <span className="text-[11px] text-slate-400">
+                              {payment.cardProviders.length} options available
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            {payment.cardProviders.map((provider, idx) => {
+                              const isSelected = (selectedCardProvider || payment.cardProviders[0]?.id) === provider.id
+                              const wasTried = triedCardProviders.includes(provider.id)
+                              const isRecommended = recommendedNext?.id === provider.id
+                              return (
+                                <button
+                                  key={provider.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedCardProvider(provider.id)
+                                    setActionError(null)
+                                  }}
+                                  className={`px-3 py-2.5 rounded-xl border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                                    isSelected
+                                      ? 'bg-[#162038] border-white/30 text-white'
+                                      : 'bg-[#070b14] border-white/[0.08] text-slate-300 hover:border-white/20'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="text-xs font-medium truncate">
+                                      {provider.name || `Card Rail ${idx + 1}`}
+                                    </div>
+                                    <div
+                                      className={`text-[10px] ${
+                                        isRecommended ? 'text-emerald-400 font-medium' : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {isRecommended
+                                        ? 'Recommended next'
+                                        : wasTried
+                                          ? 'Previously tried'
+                                          : idx === 0
+                                            ? 'Primary rail'
+                                            : 'Available rail'}
+                                    </div>
                                   </div>
-                                  <div className="text-[10px] text-slate-400">
-                                    {wasTried ? 'Previously opened' : idx === 0 ? 'Primary rail' : 'Backup rail'}
-                                  </div>
-                                </div>
-                                {isSelected && (
-                                  <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                                )}
-                              </button>
-                            )
-                          })}
+                                  {isSelected && (
+                                    <Check className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
                         </div>
-                        {triedCardProviders.length > 0 && (
-                          <p className="text-[11px] text-slate-400 leading-relaxed">
-                            Had trouble or verification prompts on the previous rail? We automatically selected the next available card processor above, or you can switch to Crypto.
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      )
+                    })()}
 
                     <div className="space-y-2">
                       <label className="text-xs font-medium text-slate-300 block">
