@@ -69,10 +69,17 @@ export function clearAllAdminSessions(): void {
   removeStoredSuperAdminToken()
 }
 
+export interface PaginationMeta {
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
 async function adminRequest<T = unknown>(
   endpoint: string,
   options: RequestInit = {}
-): Promise<{ success: boolean; data?: T; message?: string; token?: string; [key: string]: unknown }> {
+): Promise<{ success: boolean; data?: T; pagination?: PaginationMeta; message?: string; token?: string; [key: string]: unknown }> {
   const isSuperPath = typeof window !== 'undefined' && window.location.pathname.startsWith('/super-admin')
   const token = isSuperPath
     ? (getStoredSuperAdminToken() || getStoredAdminToken())
@@ -483,12 +490,12 @@ export const adminApi = {
     return adminRequest<AdminStats>(`/admin/stats${qs}`, { method: 'GET' })
   },
 
-  getApplications: async (params?: { status?: string; search?: string; page?: number; limit?: number; resellerId?: string }) => {
+  getApplications: async (params?: { status?: string; search?: string; page?: number; limit?: number | 'all'; resellerId?: string }) => {
     const query = new URLSearchParams()
     if (params?.status && params.status !== 'all') query.set('status', params.status)
     if (params?.search) query.set('search', params.search)
     if (params?.page) query.set('page', params.page.toString())
-    if (params?.limit) query.set('limit', params.limit.toString())
+    if (params?.limit !== undefined) query.set('limit', params.limit.toString())
     if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
 
     const qs = query.toString() ? `?${query.toString()}` : ''

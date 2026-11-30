@@ -168,7 +168,7 @@ export default function SuperAdminPage() {
   const fetchSuperMerchants = useCallback(async () => {
     setSuperMerchantsLoading(true)
     try {
-      const res = await adminApi.getApplications()
+      const res = await adminApi.getApplications({ limit: 'all' })
       if (res.data) setSuperMerchants(res.data)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to fetch merchants'

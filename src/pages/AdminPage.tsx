@@ -101,7 +101,7 @@ export default function AdminPage() {
     try {
       const [statsRes, appsRes] = await Promise.all([
         adminApi.getStats(),
-        adminApi.getApplications(),
+        adminApi.getApplications({ limit: 'all' }),
       ])
       if (statsRes.data) setStats(statsRes.data)
       if (appsRes.data) setApplications(appsRes.data)
@@ -121,7 +121,7 @@ export default function AdminPage() {
       try {
         const [statsRes, appsRes] = await Promise.all([
           adminApi.getStats(),
-          adminApi.getApplications(),
+          adminApi.getApplications({ limit: 'all' }),
         ])
         if (isSubscribed) {
           if (statsRes.data) setStats(statsRes.data)

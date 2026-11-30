@@ -24,12 +24,15 @@ import {
   X,
   Send,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import {
   adminApi,
   type ApplicationItem,
   type AdminStats,
   type MerchantMessageItem,
+  type PaginationMeta,
 } from '@/lib/adminApi'
 import ApplicationReviewModal from './ApplicationReviewModal'
 import DocumentViewerModal, { type KycDocumentItem } from './DocumentViewerModal'
@@ -64,6 +67,14 @@ export default function UnderwritingDesk({
     { id: 'ARXO', label: 'Arxopay Partner (ARXO)' },
   ])
   const [searchQuery, setSearchQuery] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<number | 'all'>('all')
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 0,
+    totalPages: 1,
+  })
 
   useEffect(() => {
     if (!isSuperAdmin) return
@@ -165,6 +176,11 @@ export default function UnderwritingDesk({
     setTimeout(() => setCopiedRefId(null), 2000)
   }
 
+  // Reset to page 1 when filters or search change
+  useEffect(() => {
+    setPage(1)
+  }, [statusFilter, searchQuery, tenantFilter, pageSize])
+
   // Fetch Applications & Stats
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -174,6 +190,8 @@ export default function UnderwritingDesk({
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: searchQuery || undefined,
           resellerId: tenantFilter !== 'all' ? tenantFilter : undefined,
+          page: pageSize === 'all' ? 1 : page,
+          limit: pageSize,
         }),
         adminApi.getStats({
           resellerId: tenantFilter !== 'all' ? tenantFilter : undefined,
@@ -182,6 +200,16 @@ export default function UnderwritingDesk({
 
       const fetchedApps = appsRes.data || []
       setApplications(fetchedApps)
+      if (appsRes.pagination) {
+        setPagination(appsRes.pagination)
+      } else {
+        setPagination({
+          total: fetchedApps.length,
+          page: 1,
+          limit: fetchedApps.length,
+          totalPages: 1,
+        })
+      }
 
       if (statsRes.data) {
         setStats(statsRes.data)
@@ -195,7 +223,7 @@ export default function UnderwritingDesk({
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, showToast, onStatsChange])
+  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, showToast, onStatsChange])
 
   useEffect(() => {
     fetchData()
@@ -1201,6 +1229,83 @@ export default function UnderwritingDesk({
           })
         )}
       </div>
+
+      {/* SECTION 4.5: DYNAMIC PAGINATION & VIEW CONTROLS */}
+      {pagination.total > 0 && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#060b20]/90 border border-slate-800/80 text-xs text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>
+              {pageSize === 'all' ? (
+                <>
+                  Showing all <span className="font-bold text-white">{pagination.total}</span> applications
+                </>
+              ) : (
+                <>
+                  Showing{' '}
+                  <span className="font-bold text-white">
+                    {(pagination.page - 1) * pagination.limit + 1}
+                  </span>
+                  –
+                  <span className="font-bold text-white">
+                    {Math.min(pagination.page * pagination.limit, pagination.total)}
+                  </span>{' '}
+                  of <span className="font-bold text-white">{pagination.total}</span> applications
+                </>
+              )}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 flex-wrap justify-center">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Rows:</span>
+              {(['all', 25, 50, 100] as const).map((size) => {
+                const active = pageSize === size
+                return (
+                  <button
+                    key={String(size)}
+                    type="button"
+                    onClick={() => setPageSize(size)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-purple-600/30 text-fuchsia-300 border border-fuchsia-400/60'
+                        : 'bg-[#091332] text-slate-400 hover:text-white border border-slate-700/60'
+                    }`}
+                  >
+                    {size === 'all' ? 'All' : size}
+                  </button>
+                )
+              })}
+            </div>
+
+            {pageSize !== 'all' && pagination.totalPages > 1 && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={pagination.page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-lg bg-[#091332] border border-slate-700/60 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
+                  title="Previous Page"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="px-2 text-[11px] font-semibold text-slate-300">
+                  Page <span className="text-white font-bold">{pagination.page}</span> of{' '}
+                  <span className="text-white font-bold">{pagination.totalPages}</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={pagination.page >= pagination.totalPages || loading}
+                  onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                  className="p-1.5 rounded-lg bg-[#091332] border border-slate-700/60 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
+                  title="Next Page"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Review Modal */}
       <ApplicationReviewModal
