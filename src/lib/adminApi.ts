@@ -696,7 +696,7 @@ export const adminApi = {
     search?: string
     refId?: string
     page?: number
-    limit?: number
+    limit?: number | 'all'
     resellerId?: string
   }) => {
     const query = new URLSearchParams()
@@ -704,7 +704,7 @@ export const adminApi = {
     if (params?.search) query.set('search', params.search)
     if (params?.refId) query.set('refId', params.refId)
     if (params?.page) query.set('page', params.page.toString())
-    if (params?.limit) query.set('limit', params.limit.toString())
+    if (params?.limit !== undefined) query.set('limit', params.limit.toString())
     if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
 
     const qs = query.toString() ? `?${query.toString()}` : ''

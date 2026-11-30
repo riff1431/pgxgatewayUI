@@ -44,6 +44,7 @@ import SuperAdminIntegrationDesk from '@/components/admin/SuperAdminIntegrationD
 import PlatformSettingsTab from '@/components/admin/PlatformSettingsTab'
 import SuperAdminSidebar, { type SuperAdminTabId } from '@/components/admin/SuperAdminSidebar'
 import UnderwritingDesk from '@/components/admin/UnderwritingDesk'
+import PaginationBar, { type PageSizeOption } from '@/components/admin/PaginationBar'
 
 export default function SuperAdminPage() {
   const [token, setToken] = useState<string | null>(() => getStoredSuperAdminToken())
@@ -65,10 +66,14 @@ export default function SuperAdminPage() {
   const [reassigningMerchantId, setReassigningMerchantId] = useState<string | null>(null)
   const [selectedTargetResellers, setSelectedTargetResellers] = useState<Record<string, string>>({})
   const [merchantSearch, setMerchantSearch] = useState('')
+  const [routingPage, setRoutingPage] = useState(1)
+  const [routingPageSize, setRoutingPageSize] = useState<PageSizeOption>(25)
 
   // Resellers Management State
   const [resellersList, setResellersList] = useState<ResellerTenant[]>([])
   const [resellersLoading, setResellersLoading] = useState(false)
+  const [resellersPage, setResellersPage] = useState(1)
+  const [resellersPageSize, setResellersPageSize] = useState<PageSizeOption>(10)
   const [showProvisionModal, setShowProvisionModal] = useState(false)
 
   // Provision Form State
@@ -515,9 +520,53 @@ Status: ${reseller.status.toUpperCase()}`
     )
   }
 
+  // Reset pagination when search or page size changes
+  useEffect(() => {
+    setRoutingPage(1)
+  }, [merchantSearch, routingPageSize])
+
+  useEffect(() => {
+    setResellersPage(1)
+  }, [resellersPageSize])
+
+  const filteredRoutingMerchants = superMerchants.filter((m) => {
+    if (!merchantSearch) return true
+    const q = merchantSearch.toLowerCase()
+    return (
+      m.legalName?.toLowerCase().includes(q) ||
+      m.fullName?.toLowerCase().includes(q) ||
+      m.businessEmail?.toLowerCase().includes(q) ||
+      m.resellerId?.toLowerCase().includes(q)
+    )
+  })
+
+  const routingTotal = filteredRoutingMerchants.length
+  const routingTotalPages =
+    routingPageSize === 'all' ? 1 : Math.max(1, Math.ceil(routingTotal / routingPageSize))
+  const safeRoutingPage = Math.min(routingPage, routingTotalPages)
+  const paginatedRoutingMerchants =
+    routingPageSize === 'all'
+      ? filteredRoutingMerchants
+      : filteredRoutingMerchants.slice(
+          (safeRoutingPage - 1) * routingPageSize,
+          safeRoutingPage * routingPageSize
+        )
+
+  const resellersTotal = resellersList.length
+  const resellersTotalPages =
+    resellersPageSize === 'all' ? 1 : Math.max(1, Math.ceil(resellersTotal / resellersPageSize))
+  const safeResellersPage = Math.min(resellersPage, resellersTotalPages)
+  const paginatedResellers =
+    resellersPageSize === 'all'
+      ? resellersList
+      : resellersList.slice(
+          (safeResellersPage - 1) * resellersPageSize,
+          safeResellersPage * resellersPageSize
+        )
+
   // AUTHENTICATED SUPER ADMIN COMMAND CENTER
   return (
-    <div className="w-full max-w-[1440px] min-w-0 min-h-screen pb-16 px-3.5 sm:px-6 lg:px-8 mx-auto space-y-5 sm:space-y-6 pt-4 animate-fade-in relative overflow-x-hidden">
+    <div className="w-full max-w-[1440px] min-w-0 min-h-screen pb-16 px-3.5 sm:px-6 lg:px-8 mx-auto space-y-5 sm:space-y-6 pt-4 animate-fade-in relative overflow-x-clip">
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -540,7 +589,7 @@ Status: ${reseller.status.toUpperCase()}`
       )}
 
       {/* Top Header Bar */}
-      <header className="w-full min-w-0 flex flex-wrap items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-3xl bg-[#060b20]/90 border border-amber-400/40 backdrop-blur-2xl shadow-[0_0_30px_rgba(251,191,36,0.15)]">
+      <header className="sticky top-3 z-30 w-full min-w-0 flex flex-wrap items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-3xl bg-[#060b20]/95 border border-amber-400/40 backdrop-blur-2xl shadow-[0_0_30px_rgba(251,191,36,0.15)]">
         <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
           <Logo size="sm" />
           <div className="h-8 w-px bg-amber-500/20 hidden xs:block" />
@@ -594,7 +643,7 @@ Status: ${reseller.status.toUpperCase()}`
       <div className="w-full max-w-full min-w-0 flex flex-col lg:flex-row gap-5 lg:gap-7 items-start">
         
         {/* Left Sidebar (Col 3 on desktop) */}
-        <div className="w-full max-w-full min-w-0 lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-4">
+        <div className="w-full max-w-full min-w-0 lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto no-scrollbar">
           <SuperAdminSidebar
             activeTab={activeTab}
             onTabChange={(tab) => setActiveTab(tab)}
@@ -811,7 +860,7 @@ Status: ${reseller.status.toUpperCase()}`
                       </td>
                     </tr>
                   ) : (
-                    resellersList.map((reseller) => {
+                    paginatedResellers.map((reseller) => {
                       const rate = reseller.feeSettings?.merchantFeeRate || 12.0
                       const baseFee = reseller.feeSettings?.basePlatformFee ?? 9.0
                       const margin = (rate - baseFee).toFixed(1)
@@ -945,6 +994,16 @@ Status: ${reseller.status.toUpperCase()}`
               </table>
             </div>
           </div>
+          <PaginationBar
+            page={safeResellersPage}
+            pageSize={resellersPageSize}
+            total={resellersTotal}
+            totalPages={resellersTotalPages}
+            loading={resellersLoading}
+            itemLabel="resellers"
+            onPageChange={setResellersPage}
+            onPageSizeChange={setResellersPageSize}
+          />
         </div>
       )}
 
@@ -994,36 +1053,14 @@ Status: ${reseller.status.toUpperCase()}`
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-amber-500/15">
-                  {superMerchants
-                    .filter((m) => {
-                      if (!merchantSearch) return true
-                      const q = merchantSearch.toLowerCase()
-                      return (
-                        m.legalName?.toLowerCase().includes(q) ||
-                        m.fullName?.toLowerCase().includes(q) ||
-                        m.businessEmail?.toLowerCase().includes(q) ||
-                        m.resellerId?.toLowerCase().includes(q)
-                      )
-                    })
-                    .length === 0 ? (
+                  {filteredRoutingMerchants.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-slate-400">
                         {superMerchantsLoading ? 'Loading merchants across all tenants...' : 'No merchants found matching your query.'}
                       </td>
                     </tr>
                   ) : (
-                    superMerchants
-                      .filter((m) => {
-                        if (!merchantSearch) return true
-                        const q = merchantSearch.toLowerCase()
-                        return (
-                          m.legalName?.toLowerCase().includes(q) ||
-                          m.fullName?.toLowerCase().includes(q) ||
-                          m.businessEmail?.toLowerCase().includes(q) ||
-                          m.resellerId?.toLowerCase().includes(q)
-                        )
-                      })
-                      .map((merchant) => {
+                    paginatedRoutingMerchants.map((merchant) => {
                         const currentResellerId = merchant.resellerId || 'admin_root'
                         const targetId = selectedTargetResellers[merchant._id] || currentResellerId
                         const isChanging = targetId !== currentResellerId
@@ -1107,6 +1144,16 @@ Status: ${reseller.status.toUpperCase()}`
               </table>
             </div>
           </div>
+          <PaginationBar
+            page={safeRoutingPage}
+            pageSize={routingPageSize}
+            total={routingTotal}
+            totalPages={routingTotalPages}
+            loading={superMerchantsLoading}
+            itemLabel="merchants"
+            onPageChange={setRoutingPage}
+            onPageSizeChange={setRoutingPageSize}
+          />
         </div>
       )}
 

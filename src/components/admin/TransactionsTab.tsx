@@ -14,7 +14,8 @@ import {
   Loader2,
   Building2,
 } from 'lucide-react'
-import { adminApi, type TransactionItem } from '@/lib/adminApi'
+import { adminApi, type TransactionItem, type PaginationMeta } from '@/lib/adminApi'
+import PaginationBar, { type PageSizeOption } from './PaginationBar'
 
 interface TransactionsTabProps {
   onShowToast: (title: string, desc: string, type?: 'success' | 'error') => void
@@ -33,6 +34,14 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     { id: 'ARXO', label: 'Arxopay Partner (ARXO)' },
   ])
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState<PageSizeOption>(25)
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page: 1,
+    limit: 25,
+    totalPages: 1,
+  })
 
   useEffect(() => {
     if (!isSuperAdmin) return
@@ -55,6 +64,10 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     }).catch(() => {})
   }, [isSuperAdmin])
 
+  useEffect(() => {
+    setPage(1)
+  }, [statusFilter, searchQuery, tenantFilter, pageSize])
+
   const fetchTransactions = useCallback(async () => {
     setLoading(true)
     try {
@@ -62,9 +75,21 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
         status: statusFilter,
         search: searchQuery,
         resellerId: tenantFilter,
+        page: pageSize === 'all' ? 1 : page,
+        limit: pageSize,
       })
       if (res.data) {
         setTransactions(res.data)
+        if (res.pagination) {
+          setPagination(res.pagination)
+        } else {
+          setPagination({
+            total: res.data.length,
+            page: 1,
+            limit: res.data.length,
+            totalPages: 1,
+          })
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to fetch transactions'
@@ -72,7 +97,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, onShowToast])
+  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, onShowToast])
 
   useEffect(() => {
     fetchTransactions()
@@ -420,6 +445,17 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
           </table>
         </div>
       </div>
+
+      <PaginationBar
+        page={pagination.page}
+        pageSize={pageSize}
+        total={pagination.total}
+        totalPages={pagination.totalPages}
+        loading={loading}
+        itemLabel="transactions"
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
     </div>
   )
 }

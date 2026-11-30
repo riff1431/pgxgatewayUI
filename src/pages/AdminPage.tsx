@@ -296,7 +296,7 @@ export default function AdminPage() {
 
       {/* Super Admin Session Top Banner */}
       {isSuperAdminUser && (
-        <div className="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/80 via-[#0d163a] to-amber-950/80 border border-amber-400/70 shadow-[0_0_20px_rgba(251,191,36,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="lg:sticky lg:top-3 lg:z-30 mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/95 via-[#0d163a]/95 to-amber-950/95 backdrop-blur-xl border border-amber-400/70 shadow-[0_0_20px_rgba(251,191,36,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/60 flex items-center justify-center text-amber-300">
               <ShieldCheck className="h-4 w-4" />
@@ -321,7 +321,7 @@ export default function AdminPage() {
       )}
 
       {/* Mobile Header Bar */}
-      <div className="block lg:hidden mb-4">
+      <div className="block lg:hidden sticky top-3 z-30 mb-4">
         <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/80 shadow-[0_0_20px_rgba(0,240,255,0.2)] backdrop-blur-xl">
           <div className="flex items-center gap-2.5 min-w-0">
             <Logo className="h-6 w-auto" />
@@ -349,7 +349,7 @@ export default function AdminPage() {
       {/* Main Grid Layout */}
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         {/* Sidebar */}
-        <div className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-4">
+        <div className={`w-full lg:w-72 xl:w-80 shrink-0 lg:sticky ${isSuperAdminUser ? 'lg:top-24 lg:max-h-[calc(100vh-7rem)]' : 'lg:top-4 lg:max-h-[calc(100vh-2rem)]'} lg:overflow-y-auto no-scrollbar`}>
           <ResellerSidebar
             activeSection={adminSection}
             onSectionChange={setAdminSection}
