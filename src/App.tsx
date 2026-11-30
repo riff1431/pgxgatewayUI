@@ -30,7 +30,7 @@ function AppContent() {
   const isSuperAdmin = location.pathname.startsWith('/super-admin')
 
   return (
-    <div className="min-h-screen bg-[#040714] text-slate-100 flex flex-col font-sans relative overflow-x-hidden">
+    <div className="min-h-screen bg-[#040714] text-slate-100 flex flex-col font-sans relative overflow-x-clip">
       {/* Scroll To Top on route change */}
       <ScrollToTop />
 
@@ -41,7 +41,7 @@ function AppContent() {
       {!isAdmin && !isSuperAdmin && <Navbar isDashboard={isDashboard} />}
 
       {/* Main Content View with Suspense boundary */}
-      <main className="flex-1 flex flex-col min-w-0 w-full overflow-x-hidden">
+      <main className="flex-1 flex flex-col min-w-0 w-full overflow-x-clip">
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Home />} />

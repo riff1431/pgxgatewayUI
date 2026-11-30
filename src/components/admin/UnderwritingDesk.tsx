@@ -691,6 +691,18 @@ export default function UnderwritingDesk({
         </div>
       </div>
 
+      {/* TOP PAGINATION & VIEW CONTROLS */}
+      <PaginationBar
+        page={pagination.page}
+        pageSize={pageSize}
+        total={pagination.total}
+        totalPages={pagination.totalPages}
+        loading={loading}
+        itemLabel="applications"
+        onPageChange={setPage}
+        onPageSizeChange={setPageSize}
+      />
+
       {/* SECTION 4: APPLICATIONS DATA VIEW */}
 
       {/* DESKTOP TABLE VIEW (>= 1024px) */}
