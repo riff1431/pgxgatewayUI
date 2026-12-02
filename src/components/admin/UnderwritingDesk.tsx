@@ -817,16 +817,44 @@ export default function UnderwritingDesk({
                               </span>
                               {isSuperAdmin && (() => {
                                 const cfgs = app.gatewayConfigs
-                                const enabledList: Array<'marketplace' | 'leads' | '1pay'> = []
+                                const bridgeMeta = {
+                                  marketplace: {
+                                    short: 'Market #1',
+                                    cls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40',
+                                    title: 'PGX MarketPlace Bridge (Stripe #1)',
+                                  },
+                                  leads: {
+                                    short: 'Leads #2',
+                                    cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/40',
+                                    title: 'PGX Leads Bridge (Stripe #2)',
+                                  },
+                                  '1pay': {
+                                    short: '1pay #3',
+                                    cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40',
+                                    title: '1pay.cx Card-to-Crypto (Bridge #3 — High Risk)',
+                                  },
+                                  paygate: {
+                                    short: 'PayGate #4',
+                                    cls: 'bg-purple-500/15 text-purple-300 border border-purple-500/40',
+                                    title: 'WithoutKYC / PayGate.to (Bridge #4)',
+                                  },
+                                  card2crypto: {
+                                    short: 'C2C #5',
+                                    cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
+                                    title: 'Card2Crypto (Bridge #5)',
+                                  },
+                                } as const
+
+                                type BridgeKey = keyof typeof bridgeMeta
+                                const enabledList: BridgeKey[] = []
                                 if (cfgs?.marketplace?.enabled) enabledList.push('marketplace')
                                 if (cfgs?.leads?.enabled) enabledList.push('leads')
                                 if (cfgs?.onepay?.enabled) enabledList.push('1pay')
-
-                                const shortLabel = (b: 'marketplace' | 'leads' | '1pay') =>
-                                  b === '1pay' ? '1pay #3' : b === 'leads' ? 'Leads #2' : 'Market #1'
+                                if (cfgs?.paygate?.enabled) enabledList.push('paygate')
+                                if (cfgs?.card2crypto?.enabled) enabledList.push('card2crypto')
 
                                 if (enabledList.length >= 2) {
-                                  const combined = enabledList.map(shortLabel).join(' + ')
+                                  const combined = enabledList.map((b) => bridgeMeta[b].short).join(' + ')
                                   return (
                                     <span
                                       className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/40"
@@ -837,31 +865,14 @@ export default function UnderwritingDesk({
                                   )
                                 }
 
-                                const bridge = enabledList[0] || app.assignedBridge || 'marketplace'
-                                const badgeMeta =
-                                  bridge === '1pay'
-                                    ? {
-                                        cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40',
-                                        title: '1pay.cx Card-to-Crypto (Bridge #3 — High Risk)',
-                                        label: '1pay #3',
-                                      }
-                                    : bridge === 'leads'
-                                      ? {
-                                          cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/40',
-                                          title: 'PGX Leads Bridge (Stripe #2)',
-                                          label: 'Leads #2',
-                                        }
-                                      : {
-                                          cls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40',
-                                          title: 'PGX MarketPlace Bridge (Stripe #1)',
-                                          label: 'Market #1',
-                                        }
+                                const bridge: BridgeKey = enabledList[0] || app.assignedBridge || 'marketplace'
+                                const meta = bridgeMeta[bridge] || bridgeMeta.marketplace
                                 return (
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider ${badgeMeta.cls}`}
-                                    title={badgeMeta.title}
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider ${meta.cls}`}
+                                    title={meta.title}
                                   >
-                                    {badgeMeta.label}
+                                    {meta.short}
                                   </span>
                                 )
                               })()}

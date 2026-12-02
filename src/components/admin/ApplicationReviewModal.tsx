@@ -125,12 +125,19 @@ export default function ApplicationReviewModal({
   const [approvalMode, setApprovalMode] = useState<'trial' | 'live'>('trial')
 
   // Bridge Routing & Risk Sharding Profile State
-  const [selectedBridge, setSelectedBridge] = useState<'marketplace' | 'leads' | '1pay'>(app?.assignedBridge || 'marketplace')
+  const [selectedBridge, setSelectedBridge] = useState<
+    'marketplace' | 'leads' | '1pay' | 'paygate' | 'card2crypto'
+  >(app?.assignedBridge || 'marketplace')
 
-  const bridgeDisplayMap: Record<'marketplace' | 'leads' | '1pay', { short: string; full: string }> = {
+  const bridgeDisplayMap: Record<
+    'marketplace' | 'leads' | '1pay' | 'paygate' | 'card2crypto',
+    { short: string; full: string }
+  > = {
     marketplace: { short: 'PGX MarketPlace (#1)', full: 'PGX MarketPlace (Stripe #1)' },
     leads: { short: 'PGX Leads (#2)', full: 'PGX Leads (Stripe #2)' },
     '1pay': { short: '1pay.cx Card-to-Crypto (#3)', full: '1pay.cx Card-to-Crypto (#3)' },
+    paygate: { short: 'WithoutKYC / PayGate (#4)', full: 'WithoutKYC / PayGate.to (#4)' },
+    card2crypto: { short: 'Card2Crypto (#5)', full: 'Card2Crypto (#5)' },
   }
 
   useEffect(() => {
@@ -835,12 +842,16 @@ export default function ApplicationReviewModal({
                         className={`font-bold font-mono text-xs ${
                           selectedBridge === '1pay'
                             ? 'text-emerald-400'
-                            : selectedBridge === 'leads'
-                              ? 'text-amber-400'
-                              : 'text-cyan-300'
+                            : selectedBridge === 'paygate'
+                              ? 'text-purple-400'
+                              : selectedBridge === 'card2crypto'
+                                ? 'text-sky-400'
+                                : selectedBridge === 'leads'
+                                  ? 'text-amber-400'
+                                  : 'text-cyan-300'
                         }`}
                       >
-                        {bridgeDisplayMap[selectedBridge].short}
+                        {(bridgeDisplayMap[selectedBridge] || bridgeDisplayMap.marketplace).short}
                       </span>
                     </div>
                   )}

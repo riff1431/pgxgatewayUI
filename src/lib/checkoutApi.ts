@@ -1,11 +1,12 @@
 // Checkout API Client for PGX Gateway Hosted & Embedded Payment Flows
+import type { BridgeProfileType } from './adminApi'
 
 const API_BASE =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.PROD ? 'https://api.pgxgateway.com/api/v1' : 'http://localhost:5000/api/v1')
 
 export interface PublicGatewayOption {
-  id: 'marketplace' | 'leads' | '1pay'
+  id: BridgeProfileType
   label: string
   description: string
 }
@@ -18,7 +19,7 @@ export interface PublicMerchantProfile {
   isVerified: boolean
   avatarUrl?: string
   availableGateways?: PublicGatewayOption[]
-  defaultGateway?: 'marketplace' | 'leads' | '1pay'
+  defaultGateway?: BridgeProfileType
 }
 
 export interface CheckoutSessionResult {
@@ -79,7 +80,7 @@ export const checkoutApi = {
     productName?: string
     successUrl?: string
     cancelUrl?: string
-    bridge?: 'marketplace' | 'leads' | '1pay'
+    bridge?: BridgeProfileType
   }): Promise<CheckoutSessionResult> => {
     const res = await fetch(`${API_BASE}/checkout/session`, {
       method: 'POST',
@@ -123,7 +124,7 @@ export const checkoutApi = {
 
   createPaymentLinkCheckout: async (
     slug: string,
-    payload: { customerEmail?: string; bridge?: 'marketplace' | 'leads' | '1pay' } = {}
+    payload: { customerEmail?: string; bridge?: BridgeProfileType } = {}
   ): Promise<CheckoutSessionResult> => {
     const res = await fetch(`${API_BASE}/payment-links/public/${encodeURIComponent(slug.trim())}/checkout`, {
       method: 'POST',

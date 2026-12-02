@@ -1,10 +1,11 @@
 import { CreditCard, Coins } from 'lucide-react'
+import type { BridgeProfileType } from '@/lib/adminApi'
 import type { PublicGatewayOption } from '@/lib/checkoutApi'
 
 interface GatewayOptionSelectorProps {
   options?: PublicGatewayOption[]
-  selected: 'marketplace' | 'leads' | '1pay' | ''
-  onSelect: (id: 'marketplace' | 'leads' | '1pay') => void
+  selected: BridgeProfileType | ''
+  onSelect: (id: BridgeProfileType) => void
 }
 
 export default function GatewayOptionSelector({

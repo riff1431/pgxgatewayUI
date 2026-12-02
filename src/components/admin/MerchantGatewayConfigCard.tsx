@@ -7,7 +7,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -20,7 +20,7 @@ interface GatewayMeta {
   defaultHoldDays: number
   defaultReserveRate: number
   defaultReserveDays: number
-  accent: string
+  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky'
 }
 
 const GATEWAYS: GatewayMeta[] = [
@@ -63,6 +63,32 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveDays: 0,
     accent: 'emerald',
   },
+  {
+    id: 'paygate',
+    key: 'paygate',
+    title: 'WithoutKYC / PayGate (Bridge 4)',
+    tag: 'Risky / Stripe #4',
+    defaultLabel: 'Direct Card & Wallet Checkout',
+    defaultFee: 9.0,
+    defaultFixedDollars: 0,
+    defaultHoldDays: 3,
+    defaultReserveRate: 0,
+    defaultReserveDays: 0,
+    accent: 'purple',
+  },
+  {
+    id: 'card2crypto',
+    key: 'card2crypto',
+    title: 'Card2Crypto (Bridge 5)',
+    tag: 'Card-to-USDC #5',
+    defaultLabel: 'Global Card Checkout',
+    defaultFee: 9.0,
+    defaultFixedDollars: 0,
+    defaultHoldDays: 3,
+    defaultReserveRate: 0,
+    defaultReserveDays: 0,
+    accent: 'sky',
+  },
 ]
 
 interface DraftRule {
@@ -79,9 +105,7 @@ function buildInitialDrafts(
   assignedBridge: BridgeProfileType,
   existing?: MerchantGatewayConfigs
 ): Record<ConfigKey, DraftRule> {
-  const hasExplicit = Boolean(
-    existing?.marketplace?.enabled || existing?.leads?.enabled || existing?.onepay?.enabled
-  )
+  const hasExplicit = GATEWAYS.some((gw) => Boolean(existing?.[gw.key]?.enabled))
 
   const out = {} as Record<ConfigKey, DraftRule>
   for (const gw of GATEWAYS) {
@@ -242,13 +266,14 @@ export default function MerchantGatewayConfigCard({
         {GATEWAYS.map((gw) => {
           const d = drafts[gw.key]
           const isPrimary = primaryBridge === gw.id && d.enabled
-          const borderCls = d.enabled
-            ? gw.accent === 'emerald'
-              ? 'border-emerald-400/60 bg-emerald-500/10'
-              : gw.accent === 'amber'
-                ? 'border-amber-400/60 bg-amber-500/10'
-                : 'border-cyan-400/60 bg-cyan-500/10'
-            : 'border-slate-800 bg-[#040817]'
+          const accentBorderMap: Record<GatewayMeta['accent'], string> = {
+            emerald: 'border-emerald-400/60 bg-emerald-500/10',
+            amber: 'border-amber-400/60 bg-amber-500/10',
+            purple: 'border-purple-400/60 bg-purple-500/10',
+            sky: 'border-sky-400/60 bg-sky-500/10',
+            cyan: 'border-cyan-400/60 bg-cyan-500/10',
+          }
+          const borderCls = d.enabled ? accentBorderMap[gw.accent] : 'border-slate-800 bg-[#040817]'
 
           return (
             <div key={gw.id} className={`p-3 rounded-xl border transition-all space-y-3 ${borderCls}`}>

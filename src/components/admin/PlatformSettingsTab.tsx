@@ -13,10 +13,14 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import {
+  createDefaultWalletBridgeState,
   fetchPlatformSettings,
+  mapWalletBridgeResponseToState,
   updatePlatformSettings,
+  type WalletBridgeSettingsResponse,
 } from '@/lib/setupApi'
 import { adminApi } from '@/lib/adminApi'
+import WalletBridgeConfigCard from './WalletBridgeConfigCard'
 
 interface PlatformSettingsTabProps {
   onSuccessToast?: (title: string, desc: string) => void
@@ -73,6 +77,14 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [npBalanceText, setNpBalanceText] = useState<string | null>(null)
   const [npRunningSweep, setNpRunningSweep] = useState(false)
 
+  // Gateway #4 (WithoutKYC / PayGate.to) & Gateway #5 (Card2Crypto)
+  const [paygateState, setPaygateState] = useState<WalletBridgeSettingsResponse>(() =>
+    createDefaultWalletBridgeState('paygate')
+  )
+  const [card2cryptoState, setCard2cryptoState] = useState<WalletBridgeSettingsResponse>(() =>
+    createDefaultWalletBridgeState('card2crypto')
+  )
+
   const loadSettings = useCallback(async () => {
     setLoading(true)
     try {
@@ -112,6 +124,8 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         setNpEmail(data.nowPayments.email || '')
         setNpPassword(data.nowPayments.password || '')
       }
+      setPaygateState(mapWalletBridgeResponseToState('paygate', data.paygate))
+      setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error connecting to backend'
       onErrorToast?.('Failed to load platform settings', message)
@@ -156,6 +170,8 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           email: npEmail.trim().toLowerCase(),
           password: npPassword,
         },
+        paygate: paygateState,
+        card2crypto: card2cryptoState,
       })
       if (updated?.onePay) {
         setOnePayEnabled(Boolean(updated.onePay.enabled))
@@ -183,6 +199,12 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         setNpIpnSecret(updated.nowPayments.ipnSecret || '')
         setNpEmail(updated.nowPayments.email || '')
         setNpPassword(updated.nowPayments.password || '')
+      }
+      if (updated?.paygate) {
+        setPaygateState(mapWalletBridgeResponseToState('paygate', updated.paygate))
+      }
+      if (updated?.card2crypto) {
+        setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', updated.card2crypto))
       }
       onSuccessToast?.(
         'Platform Settings Updated',
@@ -740,6 +762,28 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           )}
         </div>
       </div>
+
+      {/* Card 5: WithoutKYC / PayGate.to (Bridge #4) */}
+      <WalletBridgeConfigCard
+        provider="paygate"
+        title="WithoutKYC / PayGate.to (Bridge #4 — High-Risk & Direct Stripe)"
+        subtitle="No-KYC instant USDC Polygon settlement gateway (supports Stripe US/EU & multi-provider checkout)"
+        accent="purple"
+        state={paygateState}
+        onChange={setPaygateState}
+        onErrorToast={onErrorToast}
+      />
+
+      {/* Card 6: Card2Crypto.org (Bridge #5) */}
+      <WalletBridgeConfigCard
+        provider="card2crypto"
+        title="Card2Crypto Card-to-USDC Processor (Bridge #5)"
+        subtitle="Global card-to-Polygon USDC aggregator stored cleanly in MongoDB"
+        accent="sky"
+        state={card2cryptoState}
+        onChange={setCard2cryptoState}
+        onErrorToast={onErrorToast}
+      />
     </form>
   )
 }

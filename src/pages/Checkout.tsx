@@ -39,7 +39,7 @@ export default function Checkout() {
   const sessionIdParam = searchParams.get('session_id')
 
   const [merchantProfile, setMerchantProfile] = useState<PublicMerchantProfile | null>(null)
-  const [selectedGateway, setSelectedGateway] = useState<'marketplace' | 'leads' | '1pay' | ''>('')
+  const [selectedGateway, setSelectedGateway] = useState<PublicMerchantProfile['defaultGateway'] | ''>('')
   const [profileLoading, setProfileLoading] = useState(false)
   const [customerEmail, setCustomerEmail] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)

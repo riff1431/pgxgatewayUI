@@ -134,7 +134,7 @@ export interface AdminStats {
   rejected: number
 }
 
-export type BridgeProfileType = 'marketplace' | 'leads' | '1pay'
+export type BridgeProfileType = 'marketplace' | 'leads' | '1pay' | 'paygate' | 'card2crypto'
 
 export interface MerchantGatewayRule {
   enabled: boolean
@@ -150,6 +150,8 @@ export interface MerchantGatewayConfigs {
   marketplace?: MerchantGatewayRule
   leads?: MerchantGatewayRule
   onepay?: MerchantGatewayRule
+  paygate?: MerchantGatewayRule
+  card2crypto?: MerchantGatewayRule
 }
 
 export interface ApplicationItem {

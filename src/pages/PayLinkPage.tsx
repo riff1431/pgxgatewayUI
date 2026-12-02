@@ -24,7 +24,9 @@ export default function PayLinkPage() {
   const sessionIdParam = searchParams.get('session_id')
 
   const [data, setData] = useState<PublicPaymentLinkData | null>(null)
-  const [selectedGateway, setSelectedGateway] = useState<'marketplace' | 'leads' | '1pay' | ''>('')
+  const [selectedGateway, setSelectedGateway] = useState<
+    NonNullable<PublicPaymentLinkData['merchant']>['defaultGateway'] | ''
+  >('')
   const [loading, setLoading] = useState(true)
   const [customerEmail, setCustomerEmail] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)

@@ -145,6 +145,91 @@ export interface NowPaymentsSettingsResponse {
   isConfigured: boolean
 }
 
+export interface WalletBridgeSettingsPayload {
+  enabled?: boolean
+  payoutWallet?: string
+  apiBaseUrl?: string
+  checkoutBaseUrl?: string
+  statusBaseUrl?: string
+  whiteLabelDomain?: string
+  routingMode?: 'multi' | 'provider'
+  defaultProvider?: string
+  webhookBaseUrl?: string
+}
+
+export interface WalletBridgeSettingsResponse {
+  enabled: boolean
+  isConfigured: boolean
+  payoutWallet: string
+  apiBaseUrl: string
+  checkoutBaseUrl: string
+  statusBaseUrl: string
+  whiteLabelDomain: string
+  routingMode: 'multi' | 'provider'
+  defaultProvider: string
+  webhookBaseUrl: string
+}
+
+export function createDefaultWalletBridgeState(
+  provider: 'paygate' | 'card2crypto'
+): WalletBridgeSettingsResponse {
+  if (provider === 'paygate') {
+    return {
+      enabled: false,
+      isConfigured: false,
+      payoutWallet: '',
+      apiBaseUrl: 'https://api.withoutkyc.to',
+      checkoutBaseUrl: 'https://checkout.withoutkyc.to',
+      statusBaseUrl: 'https://api.withoutkyc.to',
+      whiteLabelDomain: '',
+      routingMode: 'multi',
+      defaultProvider: 'stripe',
+      webhookBaseUrl: 'https://api.pgxgateway.com/api/v1/webhooks/wallet-bridge',
+    }
+  }
+  return {
+    enabled: false,
+    isConfigured: false,
+    payoutWallet: '',
+    apiBaseUrl: 'https://api.card2crypto.org',
+    checkoutBaseUrl: 'https://pay.card2crypto.org',
+    statusBaseUrl: 'https://api.card2crypto.org',
+    whiteLabelDomain: '',
+    routingMode: 'multi',
+    defaultProvider: 'stripe',
+    webhookBaseUrl: 'https://api.pgxgateway.com/api/v1/webhooks/wallet-bridge',
+  }
+}
+
+export function mapWalletBridgeResponseToState(
+  provider: 'paygate' | 'card2crypto',
+  res?: WalletBridgeSettingsResponse
+): WalletBridgeSettingsResponse {
+  const def = createDefaultWalletBridgeState(provider)
+  if (!res) return def
+  return {
+    enabled: Boolean(res.enabled),
+    isConfigured: Boolean(res.isConfigured),
+    payoutWallet: res.payoutWallet || '',
+    apiBaseUrl: res.apiBaseUrl || def.apiBaseUrl,
+    checkoutBaseUrl: res.checkoutBaseUrl || def.checkoutBaseUrl,
+    statusBaseUrl: res.statusBaseUrl || def.statusBaseUrl,
+    whiteLabelDomain: res.whiteLabelDomain || '',
+    routingMode: res.routingMode === 'provider' ? 'provider' : 'multi',
+    defaultProvider: res.defaultProvider || 'stripe',
+    webhookBaseUrl: res.webhookBaseUrl || def.webhookBaseUrl,
+  }
+}
+
+export interface UpstreamWalletProviderItem {
+  id: string
+  provider_name: string
+  status: string
+  fees?: string
+  minimum_currency?: string
+  minimum_amount?: number
+}
+
 export interface UpdatePlatformSettingsPayload {
   siteName?: string
   setupFeePriceUSD?: number
@@ -159,6 +244,8 @@ export interface UpdatePlatformSettingsPayload {
     mode?: 'test' | 'live'
   }
   onePay?: OnePaySettingsPayload
+  paygate?: WalletBridgeSettingsPayload
+  card2crypto?: WalletBridgeSettingsPayload
   nowPayments?: NowPaymentsSettingsPayload
 }
 
@@ -178,6 +265,8 @@ export interface PlatformSettingsResponse {
     mode: 'test' | 'live'
   }
   onePay?: OnePaySettingsResponse
+  paygate?: WalletBridgeSettingsResponse
+  card2crypto?: WalletBridgeSettingsResponse
   nowPayments?: NowPaymentsSettingsResponse
 }
 
@@ -574,5 +663,25 @@ export async function updateAdminInvoiceStatus(
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || 'Failed to update invoice status')
+  return json
+}
+
+export async function fetchWalletBridgeProviders(
+  provider: 'paygate' | 'card2crypto'
+): Promise<{
+  success: boolean
+  provider: string
+  source: 'live' | 'fallback'
+  providers: UpstreamWalletProviderItem[]
+}> {
+  const token = localStorage.getItem('pgx_superadmin_auth_token')
+  const res = await fetch(`${API_BASE}/setup/admin/wallet-bridge/${provider}/providers`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.message || 'Failed to fetch upstream providers')
   return json
 }
