@@ -86,6 +86,7 @@ export default function UltimateCheckoutPage() {
   const [buyerEmail, setBuyerEmail] = useState('')
   const [selectedRailKey, setSelectedRailKey] = useState<string>('')
   const [triedRailKeys, setTriedRailKeys] = useState<string[]>([])
+  const [unavailableRailKeys, setUnavailableRailKeys] = useState<string[]>([])
   const [railResolving, setRailResolving] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
@@ -190,12 +191,18 @@ export default function UltimateCheckoutPage() {
       (session.dedupeOverlapIds || []).map((id) => id.toLowerCase())
     )
 
+    const isUsd = (session.currency || 'USD').toUpperCase() === 'USD'
     const primaryCards = onePayPayment?.cardProviders || []
     for (const p of primaryCards) {
       const id = p.id.toLowerCase()
       overlapSet.add(id)
+      const key = `1pay:${id}`
+      if (unavailableRailKeys.includes(key)) continue
+      if (isUsd && typeof p.minAmount === 'number' && p.minAmount > 0 && session.amount < p.minAmount) {
+        continue
+      }
       items.push({
-        key: `1pay:${id}`,
+        key,
         source: '1pay',
         providerId: p.id,
         label: p.name,
@@ -208,8 +215,10 @@ export default function UltimateCheckoutPage() {
     for (const rail of session.paygateRails || []) {
       const id = rail.id.toLowerCase()
       if (overlapSet.has(id)) continue
+      const key = `paygate:${id}`
+      if (unavailableRailKeys.includes(key)) continue
       items.push({
-        key: `paygate:${id}`,
+        key,
         source: 'paygate',
         providerId: rail.id,
         label: rail.label,
@@ -218,7 +227,7 @@ export default function UltimateCheckoutPage() {
       })
     }
 
-    if (session.card2cryptoFallback) {
+    if (session.card2cryptoFallback && !unavailableRailKeys.includes('card2crypto:smart')) {
       items.push({
         key: 'card2crypto:smart',
         source: 'card2crypto',
@@ -231,7 +240,7 @@ export default function UltimateCheckoutPage() {
     }
 
     return items
-  }, [onePayPayment, session])
+  }, [onePayPayment, session, unavailableRailKeys])
 
   // Clear error state cleanly via user interactions; effective selection derived in selectedRail memo below
 
@@ -307,6 +316,25 @@ export default function UltimateCheckoutPage() {
     }
   }
 
+  const hideFailedRails = useCallback(
+    (failedKeys: string[], fallbackMsg: string) => {
+      const nextHidden = Array.from(new Set([...unavailableRailKeys, ...failedKeys]))
+      setUnavailableRailKeys(nextHidden)
+      const remaining = mergedRails.filter((r) => !nextHidden.includes(r.key))
+      if (remaining.length > 0) {
+        const nextChoice = remaining.find((r) => !triedRailKeys.includes(r.key)) || remaining[0]
+        setSelectedRailKey(nextChoice.key)
+        setActionError(fallbackMsg)
+      } else if ((onePayPayment?.cryptoAssets?.length || 0) > 0) {
+        setActiveTab('crypto')
+        setActionError('All card options are temporarily busy right now. Please pay with Crypto below.')
+      } else {
+        setActionError(fallbackMsg)
+      }
+    },
+    [mergedRails, onePayPayment?.cryptoAssets?.length, triedRailKeys, unavailableRailKeys]
+  )
+
   const handleCardCheckout = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!session || !selectedRail) return
@@ -336,7 +364,10 @@ export default function UltimateCheckoutPage() {
           window.location.href = res.url
           return
         }
-        setActionError(res.error || 'Selected payment method is busy. Please choose another option.')
+        hideFailedRails(
+          [selectedRail.key],
+          `${selectedRail.label} is temporarily unavailable right now. We refreshed the list with active options.`
+        )
         return
       }
 
@@ -351,7 +382,16 @@ export default function UltimateCheckoutPage() {
       recordTriedRail(selectedRail.key)
       window.location.href = resolved.url
     } catch (err: unknown) {
-      setActionError(err instanceof Error ? err.message : 'Unable to connect card checkout.')
+      const sameSourceKeys = mergedRails
+        .filter((r) => r.source === selectedRail.source)
+        .map((r) => r.key)
+      hideFailedRails(
+        sameSourceKeys.length > 0 ? sameSourceKeys : [selectedRail.key],
+        err instanceof Error
+          ? err.message
+          : `${selectedRail.label} is temporarily unavailable right now. Please select another active option.`
+      )
+      void loadSession().catch(() => {})
     } finally {
       setRailResolving(false)
     }

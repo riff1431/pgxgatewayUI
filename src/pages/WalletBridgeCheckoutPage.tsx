@@ -312,82 +312,90 @@ export default function WalletBridgeCheckoutPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {session.rails.map((rail, idx) => {
-                const isSelected = (selectedRail || session.rails[0]?.id) === rail.id
-                const wasTried = triedRails.includes(rail.id)
-                const isRecommended = recommendedNext?.id === rail.id
-                return (
-                  <button
-                    key={rail.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedRail(rail.id)
-                      setActionError(null)
-                    }}
-                    className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex items-start justify-between gap-2.5 ${
-                      isSelected
-                        ? 'bg-[#162038] border-white/35 text-white'
-                        : 'bg-[#070b14] border-white/[0.08] text-slate-300 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 text-xs font-semibold">
-                        <CreditCard className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-                        <span className="truncate">{rail.label}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">{rail.subtitle}</p>
-                      <div
-                        className={`text-[10px] ${
-                          isRecommended ? 'text-emerald-400 font-medium' : 'text-slate-500'
+            {session.rails.length === 0 ? (
+              <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-500/30 text-amber-200 text-xs leading-relaxed">
+                All card and wallet processors are temporarily undergoing upstream maintenance right now. Please refresh in a moment or try another checkout method.
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {session.rails.map((rail, idx) => {
+                    const isSelected = (selectedRail || session.rails[0]?.id) === rail.id
+                    const wasTried = triedRails.includes(rail.id)
+                    const isRecommended = recommendedNext?.id === rail.id
+                    return (
+                      <button
+                        key={rail.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRail(rail.id)
+                          setActionError(null)
+                        }}
+                        className={`p-3.5 rounded-xl border text-left transition-colors cursor-pointer flex items-start justify-between gap-2.5 ${
+                          isSelected
+                            ? 'bg-[#162038] border-white/35 text-white'
+                            : 'bg-[#070b14] border-white/[0.08] text-slate-300 hover:border-white/20'
                         }`}
                       >
-                        {isRecommended
-                          ? 'Recommended next'
-                          : wasTried
-                            ? 'Previously tried'
-                            : idx === 0
-                              ? 'Primary option'
-                              : 'Available option'}
-                      </div>
-                    </div>
-                    {isSelected && <Check className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />}
-                  </button>
-                )
-              })}
-            </div>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 text-xs font-semibold">
+                            <CreditCard className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+                            <span className="truncate">{rail.label}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 leading-snug">{rail.subtitle}</p>
+                          <div
+                            className={`text-[10px] ${
+                              isRecommended ? 'text-emerald-400 font-medium' : 'text-slate-500'
+                            }`}
+                          >
+                            {isRecommended
+                              ? 'Recommended next'
+                              : wasTried
+                                ? 'Previously tried'
+                                : idx === 0
+                                  ? 'Primary option'
+                                  : 'Available option'}
+                          </div>
+                        </div>
+                        {isSelected && <Check className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />}
+                      </button>
+                    )
+                  })}
+                </div>
 
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-slate-300 block">
-                Receipt email (optional)
-              </label>
-              <Input
-                type="email"
-                dir="ltr"
-                placeholder="you@example.com"
-                value={buyerEmail}
-                onChange={(e) => setBuyerEmail(e.target.value)}
-                className="h-11 bg-[#070b14] border-white/10 focus-visible:border-white/30 text-white placeholder:text-slate-500"
-              />
-            </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-slate-300 block">
+                    Receipt email (optional)
+                  </label>
+                  <Input
+                    type="email"
+                    dir="ltr"
+                    placeholder="you@example.com"
+                    value={buyerEmail}
+                    onChange={(e) => setBuyerEmail(e.target.value)}
+                    className="h-11 bg-[#070b14] border-white/10 focus-visible:border-white/30 text-white placeholder:text-slate-500"
+                  />
+                </div>
 
-            <Button
-              size="lg"
-              disabled={resolving || session.status === 'failed'}
-              onClick={() => void handleContinueToRail()}
-              className="w-full h-12 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-semibold text-sm cursor-pointer transition-colors"
-            >
-              {resolving ? (
-                <span className="inline-flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Connecting to payment rail...</span>
-                </span>
-              ) : (
-                <span>
-                  Pay ${formattedAmount} {currencyCode}
-                </span>
-              )}
-            </Button>
+                <Button
+                  size="lg"
+                  disabled={resolving || session.status === 'failed' || session.rails.length === 0}
+                  onClick={() => void handleContinueToRail()}
+                  className="w-full h-12 rounded-xl bg-white text-slate-950 hover:bg-slate-200 font-semibold text-sm cursor-pointer transition-colors"
+                >
+                  {resolving ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Connecting to payment rail...</span>
+                    </span>
+                  ) : (
+                    <span>
+                      Pay ${formattedAmount} {currencyCode}
+                    </span>
+                  )}
+                </Button>
+              </>
+            )}
           </div>
 
           <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-slate-400">
