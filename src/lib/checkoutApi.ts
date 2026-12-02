@@ -76,6 +76,37 @@ export interface WalletBridgeSessionInfo {
   rails: WalletBridgeRailOption[]
 }
 
+export interface UltimatePaygateRailOption {
+  id: string
+  source: 'paygate'
+  label: string
+  subtitle: string
+  minAmount?: number
+  minCurrency?: string
+}
+
+export interface UltimateCheckoutSessionInfo {
+  sessionId: string
+  status: string
+  amount: number
+  currency: string
+  productName: string
+  paymentRef: string
+  merchantName: string
+  testMode: boolean
+  onePay: {
+    paymentId: string
+    apiBase: string
+  } | null
+  paygateRails: UltimatePaygateRailOption[]
+  dedupeOverlapIds: string[]
+  card2cryptoFallback: {
+    id: 'smart'
+    label: string
+    subtitle: string
+  } | null
+}
+
 export const checkoutApi = {
   getPublicMerchant: async (refId: string): Promise<PublicMerchantProfile | null> => {
     try {
@@ -185,6 +216,39 @@ export const checkoutApi = {
     const json = await res.json().catch(() => ({}))
     if (!res.ok || !json.url) {
       throw new Error(json.message || 'Unable to connect to the selected card rail.')
+    }
+    return { url: json.url as string, providerId: (json.providerId as string) || providerId }
+  },
+
+  getUltimateCheckoutSession: async (sessionId: string): Promise<UltimateCheckoutSessionInfo> => {
+    const res = await fetch(
+      `${API_BASE}/checkout/ultimate/${encodeURIComponent(sessionId.trim())}`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to load checkout session.')
+    }
+    return json.session as UltimateCheckoutSessionInfo
+  },
+
+  resolveUltimateRail: async (
+    sessionId: string,
+    bridge: 'paygate' | 'card2crypto',
+    providerId: string,
+    email?: string
+  ): Promise<{ url: string; providerId: string }> => {
+    const query = new URLSearchParams({ bridge, provider: providerId })
+    if (email?.trim()) {
+      query.set('email', email.trim())
+    }
+    const res = await fetch(
+      `${API_BASE}/checkout/ultimate/${encodeURIComponent(sessionId.trim())}/resolve?${query.toString()}`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.url) {
+      throw new Error(json.message || 'Unable to connect to the selected payment method.')
     }
     return { url: json.url as string, providerId: (json.providerId as string) || providerId }
   },

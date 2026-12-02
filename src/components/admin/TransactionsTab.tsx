@@ -13,8 +13,16 @@ import {
   Coins,
   Loader2,
   Building2,
+  ChevronDown,
+  ChevronUp,
+  Wallet,
 } from 'lucide-react'
-import { adminApi, type TransactionItem, type PaginationMeta } from '@/lib/adminApi'
+import {
+  adminApi,
+  type OnePayManualPayoutQueueItem,
+  type PaginationMeta,
+  type TransactionItem,
+} from '@/lib/adminApi'
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
 
 interface TransactionsTabProps {
@@ -34,6 +42,9 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     { id: 'ARXO', label: 'Arxopay Partner (ARXO)' },
   ])
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [onePayQueue, setOnePayQueue] = useState<OnePayManualPayoutQueueItem[]>([])
+  const [loadingQueue, setLoadingQueue] = useState(false)
+  const [showOnePayQueue, setShowOnePayQueue] = useState(true)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState<PageSizeOption>(25)
   const [pagination, setPagination] = useState<PaginationMeta>({
@@ -99,9 +110,40 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     }
   }, [statusFilter, searchQuery, tenantFilter, page, pageSize, onShowToast])
 
+  const fetchOnePayQueue = useCallback(async () => {
+    if (!isSuperAdmin) return
+    setLoadingQueue(true)
+    try {
+      const res = await adminApi.getOnePayManualPayoutQueue()
+      if (res.data && Array.isArray(res.data)) {
+        setOnePayQueue(res.data)
+      }
+    } catch {
+      // Non-fatal; ledger remains functional
+    } finally {
+      setLoadingQueue(false)
+    }
+  }, [isSuperAdmin])
+
   useEffect(() => {
     fetchTransactions()
   }, [fetchTransactions])
+
+  useEffect(() => {
+    if (!isSuperAdmin) return
+    let active = true
+    adminApi
+      .getOnePayManualPayoutQueue()
+      .then((res) => {
+        if (active && res.data && Array.isArray(res.data)) {
+          setOnePayQueue(res.data)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [isSuperAdmin])
 
   const handleCopy = (text: string, id: string) => {
     navigator.clipboard.writeText(text)
@@ -196,6 +238,118 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
           </div>
         </div>
       </div>
+
+      {/* 1pay.cx Manual Payout Queue (Super Admin Only) */}
+      {isSuperAdmin && (
+        <div className="rounded-3xl bg-[#060b20]/90 border border-emerald-500/45 shadow-[0_0_24px_rgba(16,185,129,0.2)] overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 bg-emerald-950/25 border-b border-emerald-500/20 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowOnePayQueue((v) => !v)}
+              className="flex items-center gap-2.5 text-left cursor-pointer"
+            >
+              <Wallet className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-sm font-bold text-white">1pay.cx Manual Payout Queue</span>
+              <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300">
+                {onePayQueue.filter((q) => q.onePayRemainingToPayUSD > 0).length} owed · $
+                {onePayQueue
+                  .reduce((sum, q) => sum + (q.onePayRemainingToPayUSD || 0), 0)
+                  .toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+              {showOnePayQueue ? (
+                <ChevronUp className="w-4 h-4 text-slate-400" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void fetchOnePayQueue()}
+              disabled={loadingQueue}
+              className="px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingQueue ? 'animate-spin' : ''}`} />
+              <span>Sync 1pay Queue</span>
+            </button>
+          </div>
+
+          {showOnePayQueue && (
+            <div className="p-4">
+              {loadingQueue && onePayQueue.length === 0 ? (
+                <div className="text-xs text-slate-400 py-4 text-center flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                  <span>Calculating per-merchant 1pay.cx settlement balances...</span>
+                </div>
+              ) : onePayQueue.length === 0 ? (
+                <div className="text-xs text-slate-400 py-2">
+                  No 1pay.cx settled transactions queued yet. When orders settle through Bridge #3 or Bridge #6 (1pay rail), each merchant&apos;s manual payout balance appears here.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[760px]">
+                    <thead>
+                      <tr className="text-[10px] uppercase tracking-wider text-slate-400 border-b border-emerald-500/15">
+                        <th className="py-2 pr-3">Merchant</th>
+                        <th className="py-2 px-3 text-right">1pay Txns</th>
+                        <th className="py-2 px-3 text-right">1pay Gross</th>
+                        <th className="py-2 px-3 text-right">Earned Net</th>
+                        <th className="py-2 px-3 text-right">Paid (1pay Dash)</th>
+                        <th className="py-2 px-3 text-right text-emerald-300">Remaining Owed</th>
+                        <th className="py-2 pl-3">Payout Wallet</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-emerald-500/10">
+                      {onePayQueue.map((item) => (
+                        <tr key={item.merchantId} className="hover:bg-emerald-950/15">
+                          <td className="py-2.5 pr-3">
+                            <div className="font-bold text-white">{item.businessName}</div>
+                            <div className="text-[10px] font-mono text-fuchsia-300">{item.refId}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-300">
+                            {item.onePayTxnCount}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-300">
+                            ${item.onePayGrossUSD.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-cyan-300">
+                            ${item.onePayEarnedNetUSD.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-400">
+                            ${item.onePayPaidOutUSD.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono font-black text-emerald-400">
+                            ${item.onePayRemainingToPayUSD.toFixed(2)}
+                          </td>
+                          <td className="py-2.5 pl-3">
+                            {item.payoutWallet ? (
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(item.payoutWallet, `wallet-${item.merchantId}`)}
+                                className="inline-flex items-center gap-1.5 font-mono text-[11px] px-2 py-1 rounded-lg bg-[#030614] border border-emerald-500/30 text-emerald-200 hover:border-emerald-400 cursor-pointer"
+                                title={`Copy ${item.payoutNetwork} wallet`}
+                              >
+                                <span className="truncate max-w-[140px]">{item.payoutWallet}</span>
+                                {copiedId === `wallet-${item.merchantId}` ? (
+                                  <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+                                ) : (
+                                  <Copy className="w-3 h-3 text-slate-400 shrink-0" />
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-amber-400">No wallet saved</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Ledger Table Card */}
       <div className="rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/80 shadow-[0_0_25px_rgba(0,240,255,0.3)] backdrop-blur-xl overflow-hidden w-full max-w-full min-w-0">
@@ -348,6 +502,45 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                             <Copy className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 shrink-0" />
                           )}
                         </button>
+                        {isSuperAdmin && (() => {
+                          const proc = String(txn.metadata?.settledProcessor || '').toLowerCase()
+                          const bp = txn.bridgeProfile || 'marketplace'
+                          let badge = 'Market #1'
+                          let cls = 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
+                          if (bp === 'ultimate') {
+                            const procLabel =
+                              proc === '1pay'
+                                ? '1pay'
+                                : proc === 'paygate'
+                                  ? 'PayGate'
+                                  : proc === 'card2crypto'
+                                    ? 'C2C'
+                                    : 'Pending'
+                            badge = `Ultimate → ${procLabel}`
+                            cls = 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/35'
+                          } else if (bp === '1pay' || proc === '1pay') {
+                            badge = '1pay #3'
+                            cls = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                          } else if (bp === 'paygate' || proc === 'paygate') {
+                            badge = 'PayGate #4'
+                            cls = 'bg-purple-500/15 text-purple-300 border-purple-500/35'
+                          } else if (bp === 'card2crypto' || proc === 'card2crypto') {
+                            badge = 'C2C #5'
+                            cls = 'bg-sky-500/15 text-sky-300 border-sky-500/35'
+                          } else if (bp === 'leads') {
+                            badge = 'Leads #2'
+                            cls = 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                          }
+                          return (
+                            <div className="mt-1">
+                              <span
+                                className={`inline-block font-mono px-1.5 py-0.5 rounded border text-[9px] font-bold ${cls}`}
+                              >
+                                {badge}
+                              </span>
+                            </div>
+                          )
+                        })()}
                       </td>
 
                       {/* Merchant & Ref ID */}

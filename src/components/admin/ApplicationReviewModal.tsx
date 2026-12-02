@@ -28,7 +28,13 @@ import {
   Coins,
   Landmark,
 } from 'lucide-react'
-import { adminApi, type ApplicationItem } from '@/lib/adminApi'
+import {
+  adminApi,
+  type ApplicationItem,
+  type BridgeProfileType,
+  type MerchantPayoutSourcesResponse,
+  type PayoutSourcePool,
+} from '@/lib/adminApi'
 import type { KycDocumentItem } from './DocumentViewerModal'
 import MerchantGatewayConfigCard from './MerchantGatewayConfigCard'
 
@@ -125,19 +131,17 @@ export default function ApplicationReviewModal({
   const [approvalMode, setApprovalMode] = useState<'trial' | 'live'>('trial')
 
   // Bridge Routing & Risk Sharding Profile State
-  const [selectedBridge, setSelectedBridge] = useState<
-    'marketplace' | 'leads' | '1pay' | 'paygate' | 'card2crypto'
-  >(app?.assignedBridge || 'marketplace')
+  const [selectedBridge, setSelectedBridge] = useState<BridgeProfileType>(
+    app?.assignedBridge || 'marketplace'
+  )
 
-  const bridgeDisplayMap: Record<
-    'marketplace' | 'leads' | '1pay' | 'paygate' | 'card2crypto',
-    { short: string; full: string }
-  > = {
+  const bridgeDisplayMap: Record<BridgeProfileType, { short: string; full: string }> = {
     marketplace: { short: 'PGX MarketPlace (#1)', full: 'PGX MarketPlace (Stripe #1)' },
     leads: { short: 'PGX Leads (#2)', full: 'PGX Leads (Stripe #2)' },
     '1pay': { short: '1pay.cx Card-to-Crypto (#3)', full: '1pay.cx Card-to-Crypto (#3)' },
     paygate: { short: 'WithoutKYC / PayGate (#4)', full: 'WithoutKYC / PayGate.to (#4)' },
     card2crypto: { short: 'Card2Crypto (#5)', full: 'Card2Crypto (#5)' },
+    ultimate: { short: 'PGX Ultimate (#6)', full: 'PGX Ultimate Combined (1pay + PayGate + C2C #6)' },
   }
 
   useEffect(() => {
@@ -150,6 +154,9 @@ export default function ApplicationReviewModal({
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false)
   const [payoutAmount, setPayoutAmount] = useState('')
   const [payoutMethod, setPayoutMethod] = useState<'crypto_usdc' | 'bank_swift'>('crypto_usdc')
+  const [payoutSourcePool, setPayoutSourcePool] = useState<PayoutSourcePool>('general')
+  const [payoutSourcesData, setPayoutSourcesData] = useState<MerchantPayoutSourcesResponse | null>(null)
+  const [payoutSourcesLoading, setPayoutSourcesLoading] = useState(false)
   const [payoutDestination, setPayoutDestination] = useState('')
   const [payoutReference, setPayoutReference] = useState('')
   const [payoutNotes, setPayoutNotes] = useState('')
@@ -178,6 +185,7 @@ export default function ApplicationReviewModal({
       const res = await adminApi.recordMerchantPayout(app._id, {
         amount: amt,
         method: payoutMethod,
+        sourcePool: payoutSourcePool,
         destination: payoutDestination.trim(),
         reference: payoutReference.trim() || (useNowPaymentsApi ? 'NOWPayments Auto Payout' : 'Daily Settlement Deposit'),
         notes: payoutNotes.trim(),
@@ -846,9 +854,11 @@ export default function ApplicationReviewModal({
                               ? 'text-purple-400'
                               : selectedBridge === 'card2crypto'
                                 ? 'text-sky-400'
-                                : selectedBridge === 'leads'
-                                  ? 'text-amber-400'
-                                  : 'text-cyan-300'
+                                : selectedBridge === 'ultimate'
+                                  ? 'text-fuchsia-400'
+                                  : selectedBridge === 'leads'
+                                    ? 'text-amber-400'
+                                    : 'text-cyan-300'
                         }`}
                       >
                         {(bridgeDisplayMap[selectedBridge] || bridgeDisplayMap.marketplace).short}
@@ -1463,6 +1473,7 @@ export default function ApplicationReviewModal({
                   onClick={() => {
                     const pref = app.payoutSettings?.preferredMethod || 'crypto_usdc'
                     setPayoutMethod(pref)
+                    setPayoutSourcePool('general')
                     const defaultDest =
                       pref === 'bank_swift'
                         ? `${app.payoutSettings?.bankSwift?.bankName || ''} / IBAN: ${app.payoutSettings?.bankSwift?.ibanOrAccountNumber || ''} (SWIFT: ${app.payoutSettings?.bankSwift?.swiftBic || ''})`
@@ -1473,7 +1484,18 @@ export default function ApplicationReviewModal({
                     setPayoutNotes('')
                     setPayoutErrorMsg(null)
                     setPayoutSuccessMsg(null)
+                    setPayoutSourcesData(null)
+                    setPayoutSourcesLoading(true)
                     setIsPayoutModalOpen(true)
+                    void adminApi
+                      .getMerchantPayoutSources(app._id)
+                      .then((res) => {
+                        if (res.success && res.data) {
+                          setPayoutSourcesData(res.data)
+                        }
+                      })
+                      .catch(() => {})
+                      .finally(() => setPayoutSourcesLoading(false))
                   }}
                   className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-600 text-white font-bold text-xs shadow-[0_0_14px_rgba(16,185,129,0.5)] hover:shadow-[0_0_22px_rgba(16,185,129,0.75)] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap"
                 >
@@ -1650,6 +1672,98 @@ export default function ApplicationReviewModal({
                     <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                       14-Day Hold Cleared
                     </span>
+                  </div>
+
+                  {/* Per-Treasury Pool Breakdown (1pay Dash vs Polygon USDC vs Stripe) */}
+                  <div className="p-3 rounded-2xl bg-[#030614] border border-cyan-500/25 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                        Treasury Source Breakdown
+                      </span>
+                      {payoutSourcesLoading && (
+                        <span className="text-[10px] text-slate-400 flex items-center gap-1">
+                          <Loader2 className="w-3 h-3 animate-spin" /> Loading pools...
+                        </span>
+                      )}
+                    </div>
+                    {payoutSourcesData ? (
+                      <div className="grid grid-cols-3 gap-2 text-[11px]">
+                        {[
+                          {
+                            id: '1pay_dash' as PayoutSourcePool,
+                            label: '1pay Dash (#3)',
+                            accent: 'text-emerald-300 border-emerald-500/35 bg-emerald-500/10',
+                            stats: payoutSourcesData.pools['1pay_dash'],
+                          },
+                          {
+                            id: 'polygon_usdc' as PayoutSourcePool,
+                            label: 'Polygon USDC (#4/#5)',
+                            accent: 'text-purple-300 border-purple-500/35 bg-purple-500/10',
+                            stats: payoutSourcesData.pools.polygon_usdc,
+                          },
+                          {
+                            id: 'stripe_ecom' as PayoutSourcePool,
+                            label: 'Stripe (#1/#2)',
+                            accent: 'text-cyan-300 border-cyan-500/35 bg-cyan-500/10',
+                            stats: payoutSourcesData.pools.stripe_ecom,
+                          },
+                        ].map((pool) => (
+                          <button
+                            key={pool.id}
+                            type="button"
+                            onClick={() => {
+                              setPayoutSourcePool(pool.id)
+                              if (pool.stats.remaining > 0) {
+                                setPayoutAmount(pool.stats.remaining.toFixed(2))
+                              }
+                            }}
+                            className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                              payoutSourcePool === pool.id
+                                ? `${pool.accent} ring-1 ring-white/30`
+                                : 'bg-[#060c24] border-slate-800 text-slate-300 hover:border-slate-700'
+                            }`}
+                          >
+                            <div className="font-bold truncate">{pool.label}</div>
+                            <div className="font-mono text-xs font-black mt-0.5">
+                              ${pool.stats.remaining.toFixed(2)} owed
+                            </div>
+                            <div className="text-[9px] text-slate-400 mt-0.5">
+                              {pool.stats.count} tx · Paid ${pool.stats.paid.toFixed(0)}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    ) : !payoutSourcesLoading ? (
+                      <div className="text-[11px] text-slate-500">
+                        Pool breakdown unavailable; recording to General Ledger.
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {/* Treasury Paid From Selector */}
+                  <div className="space-y-1.5">
+                    <label className="text-slate-300 font-semibold">Treasury Paid From</label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {[
+                        { id: 'general' as PayoutSourcePool, label: 'General Pool' },
+                        { id: '1pay_dash' as PayoutSourcePool, label: '1pay.cx Dash' },
+                        { id: 'polygon_usdc' as PayoutSourcePool, label: 'Polygon USDC' },
+                        { id: 'stripe_ecom' as PayoutSourcePool, label: 'Stripe Treasury' },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPayoutSourcePool(opt.id)}
+                          className={`p-2 rounded-xl border text-center text-[11px] font-bold transition-all cursor-pointer ${
+                            payoutSourcePool === opt.id
+                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                              : 'bg-[#030614] border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Method Switcher */}

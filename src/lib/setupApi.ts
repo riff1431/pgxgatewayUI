@@ -184,9 +184,9 @@ export function createDefaultWalletBridgeState(
       checkoutBaseUrl: 'https://checkout.withoutkyc.to',
       statusBaseUrl: 'https://api.withoutkyc.to',
       whiteLabelDomain: '',
-      routingMode: 'multi',
+      routingMode: 'selected',
       defaultProvider: 'stripe',
-      allowedProviders: ['stripe', 'creditcard', 'applepay', 'googlepay'],
+      allowedProviders: ['stripe', 'paypal', 'revolut', 'venmo', 'coinbase', 'alchemypay', 'sardine', 'interac', 'binance', 'particle'],
       webhookBaseUrl: 'https://api.pgxgateway.com/api/v1/webhooks/wallet-bridge',
     }
   }
@@ -232,6 +232,36 @@ export function mapWalletBridgeResponseToState(
   }
 }
 
+export interface UltimateSettingsPayload {
+  enabled?: boolean
+  dedupeWithOnePay?: boolean
+  maxPaygateFeePercent?: number
+  includeCard2CryptoFallback?: boolean
+  enabledSubBridges?: string[]
+}
+
+export interface UltimateSettingsResponse {
+  enabled: boolean
+  dedupeWithOnePay: boolean
+  maxPaygateFeePercent: number
+  includeCard2CryptoFallback: boolean
+  enabledSubBridges: string[]
+}
+
+export function createDefaultUltimateState(
+  res?: UltimateSettingsResponse
+): UltimateSettingsResponse {
+  return {
+    enabled: res?.enabled ?? true,
+    dedupeWithOnePay: res?.dedupeWithOnePay ?? true,
+    maxPaygateFeePercent: res?.maxPaygateFeePercent ?? 3,
+    includeCard2CryptoFallback: res?.includeCard2CryptoFallback ?? true,
+    enabledSubBridges: Array.isArray(res?.enabledSubBridges) && res.enabledSubBridges.length > 0
+      ? res.enabledSubBridges
+      : ['1pay', 'paygate', 'card2crypto'],
+  }
+}
+
 export interface UpstreamWalletProviderItem {
   id: string
   provider_name: string
@@ -257,6 +287,7 @@ export interface UpdatePlatformSettingsPayload {
   onePay?: OnePaySettingsPayload
   paygate?: WalletBridgeSettingsPayload
   card2crypto?: WalletBridgeSettingsPayload
+  ultimate?: UltimateSettingsPayload
   nowPayments?: NowPaymentsSettingsPayload
 }
 
@@ -278,6 +309,7 @@ export interface PlatformSettingsResponse {
   onePay?: OnePaySettingsResponse
   paygate?: WalletBridgeSettingsResponse
   card2crypto?: WalletBridgeSettingsResponse
+  ultimate?: UltimateSettingsResponse
   nowPayments?: NowPaymentsSettingsResponse
 }
 

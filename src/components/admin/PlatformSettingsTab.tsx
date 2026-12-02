@@ -13,10 +13,12 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import {
+  createDefaultUltimateState,
   createDefaultWalletBridgeState,
   fetchPlatformSettings,
   mapWalletBridgeResponseToState,
   updatePlatformSettings,
+  type UltimateSettingsResponse,
   type WalletBridgeSettingsResponse,
 } from '@/lib/setupApi'
 import { adminApi } from '@/lib/adminApi'
@@ -77,12 +79,15 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [npBalanceText, setNpBalanceText] = useState<string | null>(null)
   const [npRunningSweep, setNpRunningSweep] = useState(false)
 
-  // Gateway #4 (WithoutKYC / PayGate.to) & Gateway #5 (Card2Crypto)
+  // Gateway #4 (WithoutKYC / PayGate.to), Gateway #5 (Card2Crypto), & Gateway #6 (PGX Ultimate)
   const [paygateState, setPaygateState] = useState<WalletBridgeSettingsResponse>(() =>
     createDefaultWalletBridgeState('paygate')
   )
   const [card2cryptoState, setCard2cryptoState] = useState<WalletBridgeSettingsResponse>(() =>
     createDefaultWalletBridgeState('card2crypto')
+  )
+  const [ultimateState, setUltimateState] = useState<UltimateSettingsResponse>(() =>
+    createDefaultUltimateState()
   )
 
   const loadSettings = useCallback(async () => {
@@ -126,6 +131,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       }
       setPaygateState(mapWalletBridgeResponseToState('paygate', data.paygate))
       setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
+      setUltimateState(createDefaultUltimateState(data.ultimate))
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error connecting to backend'
       onErrorToast?.('Failed to load platform settings', message)
@@ -172,6 +178,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         },
         paygate: paygateState,
         card2crypto: card2cryptoState,
+        ultimate: ultimateState,
       })
       if (updated?.onePay) {
         setOnePayEnabled(Boolean(updated.onePay.enabled))
@@ -205,6 +212,9 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       }
       if (updated?.card2crypto) {
         setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', updated.card2crypto))
+      }
+      if (updated?.ultimate) {
+        setUltimateState(createDefaultUltimateState(updated.ultimate))
       }
       onSuccessToast?.(
         'Platform Settings Updated',
@@ -784,6 +794,133 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         onChange={setCard2cryptoState}
         onErrorToast={onErrorToast}
       />
+
+      {/* Card 7: PGX Ultimate Combined Gateway (Bridge #6) */}
+      <div className="p-6 md:p-8 rounded-3xl bg-[#070b22]/90 border border-fuchsia-500/35 shadow-[0_0_50px_-20px_rgba(217,70,239,0.28)] space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-fuchsia-500/20 pb-4">
+          <div className="space-y-1">
+            <h3 className="text-lg font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-fuchsia-400" />
+              <span>PGX Ultimate Combined Gateway (Bridge #6)</span>
+              <span
+                className={`ml-1 text-[10px] font-mono px-2.5 py-0.5 rounded-full border ${
+                  ultimateState.enabled
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                }`}
+              >
+                {ultimateState.enabled ? 'ENABLED' : 'DISABLED'}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-400">
+              Combines 1pay (#3 ~2% priority), WithoutKYC unique rails (#4 &le; {ultimateState.maxPaygateFeePercent}%), and Card2Crypto (#5 fallback) into one turnkey merchant checkout. Extensible for future bridges.
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer shrink-0">
+            <input
+              type="checkbox"
+              checked={ultimateState.enabled}
+              onChange={(e) => setUltimateState({ ...ultimateState, enabled: e.target.checked })}
+              className="accent-fuchsia-400 w-4 h-4 cursor-pointer"
+            />
+            <span>Enable Bridge #6</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-4 rounded-2xl bg-[#030614] border border-fuchsia-500/20 space-y-2.5 md:col-span-2">
+            <span className="text-xs font-bold text-white block">
+              Active Sub-Bridges (Priority &amp; Extensibility)
+            </span>
+            <p className="text-[11px] text-slate-400">
+              Toggle which underlying processors appear inside Ultimate Checkout. Future bridges added to the platform automatically plug in here.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              {[
+                { id: '1pay', title: '1pay.cx (#3)', desc: 'Priority ~2% Cards & Crypto' },
+                { id: 'paygate', title: 'WithoutKYC (#4)', desc: `Unique <= ${ultimateState.maxPaygateFeePercent}% Rails` },
+                { id: 'card2crypto', title: 'Card2Crypto (#5)', desc: 'Smart Card Fallback' },
+              ].map((bridge) => {
+                const checked = ultimateState.enabledSubBridges.includes(bridge.id)
+                return (
+                  <label
+                    key={bridge.id}
+                    className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-colors ${
+                      checked
+                        ? 'bg-fuchsia-500/15 border-fuchsia-400/50 text-white'
+                        : 'bg-[#060b20] border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        const next = checked
+                          ? ultimateState.enabledSubBridges.filter((b) => b !== bridge.id)
+                          : [...ultimateState.enabledSubBridges, bridge.id]
+                        setUltimateState({ ...ultimateState, enabledSubBridges: next })
+                      }}
+                      className="accent-fuchsia-400 mt-0.5 cursor-pointer"
+                    />
+                    <div>
+                      <div className="text-xs font-bold">{bridge.title}</div>
+                      <div className="text-[10px] text-slate-400">{bridge.desc}</div>
+                    </div>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[#030614] border border-fuchsia-500/20 space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-white block">Max Gate 4 Rail Fee (%)</label>
+              <select
+                value={ultimateState.maxPaygateFeePercent}
+                onChange={(e) =>
+                  setUltimateState({
+                    ...ultimateState,
+                    maxPaygateFeePercent: Number(e.target.value) || 3,
+                  })
+                }
+                className="w-full px-3 py-2 rounded-xl bg-[#060b20] border border-fuchsia-500/30 text-white text-xs focus:outline-none"
+              >
+                <option value={2}>Up to 2% only</option>
+                <option value={3}>Up to 3% (Recommended)</option>
+                <option value={5}>Up to 5%</option>
+                <option value={10}>All rails (up to 10%)</option>
+              </select>
+            </div>
+
+            <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={ultimateState.dedupeWithOnePay}
+                onChange={(e) =>
+                  setUltimateState({ ...ultimateState, dedupeWithOnePay: e.target.checked })
+                }
+                className="accent-fuchsia-400 mt-0.5 cursor-pointer"
+              />
+              <span>Auto-hide Gate 4 rails already covered by Gate 3 (2%)</span>
+            </label>
+
+            <label className="flex items-start gap-2 text-xs text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ultimateState.includeCard2CryptoFallback}
+                onChange={(e) =>
+                  setUltimateState({
+                    ...ultimateState,
+                    includeCard2CryptoFallback: e.target.checked,
+                  })
+                }
+                className="accent-fuchsia-400 mt-0.5 cursor-pointer"
+              />
+              <span>Show Smart Card Fallback (Gate #5)</span>
+            </label>
+          </div>
+        </div>
+      </div>
     </form>
   )
 }

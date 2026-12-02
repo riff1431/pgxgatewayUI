@@ -390,7 +390,10 @@ export default function UnderwritingDesk({
           monthlyFee: offerMonthlyFee,
           isAvailable: true,
         },
-        reviewNotes || 'Your customized processing offer is now available. Please review and accept to proceed.'
+        reviewNotes ||
+          (selectedApp.offer?.accepted
+            ? 'Your updated processing schedule is now active immediately.'
+            : 'Your customized processing offer is now available. Please review and accept to proceed.')
       )
 
       showToast(
@@ -843,6 +846,11 @@ export default function UnderwritingDesk({
                                     cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
                                     title: 'Card2Crypto (Bridge #5)',
                                   },
+                                  ultimate: {
+                                    short: 'Ultimate #6',
+                                    cls: 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/40',
+                                    title: 'PGX Ultimate Combined (Bridge #6: 1pay + PayGate + C2C)',
+                                  },
                                 } as const
 
                                 type BridgeKey = keyof typeof bridgeMeta
@@ -852,6 +860,7 @@ export default function UnderwritingDesk({
                                 if (cfgs?.onepay?.enabled) enabledList.push('1pay')
                                 if (cfgs?.paygate?.enabled) enabledList.push('paygate')
                                 if (cfgs?.card2crypto?.enabled) enabledList.push('card2crypto')
+                                if (cfgs?.ultimate?.enabled) enabledList.push('ultimate')
 
                                 if (enabledList.length >= 2) {
                                   const combined = enabledList.map((b) => bridgeMeta[b].short).join(' + ')

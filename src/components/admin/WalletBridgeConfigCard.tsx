@@ -164,7 +164,7 @@ export default function WalletBridgeConfigCard({
                         : 'multi'
                   const nextAllowed =
                     nextMode === 'selected' && (!state.allowedProviders || state.allowedProviders.length === 0)
-                      ? ['stripe', 'creditcard', 'applepay', 'googlepay']
+                      ? ['stripe', 'paypal', 'revolut', 'venmo', 'coinbase', 'alchemypay', 'sardine', 'interac', 'binance', 'particle']
                       : state.allowedProviders
                   onChange({ ...state, routingMode: nextMode, allowedProviders: nextAllowed })
                 }}
@@ -231,12 +231,23 @@ export default function WalletBridgeConfigCard({
                     onClick={() =>
                       onChange({
                         ...state,
-                        allowedProviders: ['stripe', 'creditcard', 'applepay', 'googlepay'],
+                        allowedProviders: [
+                          'stripe',
+                          'paypal',
+                          'revolut',
+                          'venmo',
+                          'coinbase',
+                          'alchemypay',
+                          'sardine',
+                          'interac',
+                          'binance',
+                          'particle',
+                        ],
                       })
                     }
-                    className="px-2.5 py-1 rounded-lg bg-purple-500/15 border border-purple-400/40 text-purple-200 hover:bg-purple-500/25 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25 cursor-pointer"
                   >
-                    Cards Preset
+                    Up to 3% &amp; Unique (No #3 Overlap)
                   </button>
                   <button
                     type="button"
@@ -248,10 +259,12 @@ export default function WalletBridgeConfigCard({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-52 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-56 overflow-y-auto pr-1">
                 {railPool.map((item) => {
                   const id = item.id.toLowerCase()
                   const checked = (state.allowedProviders || []).includes(id)
+                  const parsedFee = item.fees ? Number.parseFloat(item.fees.replace(/[^0-9.]/g, '')) : NaN
+                  const isExpensive = Number.isFinite(parsedFee) && parsedFee > 3
                   return (
                     <label
                       key={id}
@@ -267,8 +280,21 @@ export default function WalletBridgeConfigCard({
                         onChange={() => toggleAllowedProvider(id)}
                         className="accent-purple-400 mt-0.5 cursor-pointer shrink-0"
                       />
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold truncate">{item.provider_name}</div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-bold truncate">{item.provider_name}</span>
+                          {item.fees && (
+                            <span
+                              className={`text-[9px] font-mono px-1.5 py-0.5 rounded shrink-0 ${
+                                isExpensive
+                                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              }`}
+                            >
+                              {item.fees}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[10px] font-mono text-slate-400 truncate">
                           {id}
                           {item.minimum_amount ? ` · $${item.minimum_amount}+` : ''}

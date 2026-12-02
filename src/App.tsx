@@ -19,6 +19,7 @@ const RegistrationPage = lazy(() => import('@/pages/RegistrationPage'))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
 const Checkout = lazy(() => import('@/pages/Checkout'))
 const WalletBridgeCheckoutPage = lazy(() => import('@/pages/WalletBridgeCheckoutPage'))
+const UltimateCheckoutPage = lazy(() => import('@/pages/UltimateCheckoutPage'))
 const WhiteLabelCheckoutPage = lazy(() => import('@/pages/WhiteLabelCheckoutPage'))
 const PayLinkPage = lazy(() => import('@/pages/PayLinkPage'))
 const AdminPage = lazy(() => import('@/pages/AdminPage'))
@@ -55,6 +56,7 @@ function AppContent() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/checkout/wallet/:sessionId" element={<WalletBridgeCheckoutPage />} />
+            <Route path="/checkout/ultimate/:sessionId" element={<UltimateCheckoutPage />} />
             <Route path="/checkout/:paymentId" element={<WhiteLabelCheckoutPage />} />
             <Route path="/pay/:slug" element={<PayLinkPage />} />
             <Route path="/admin" element={<AdminPage />} />

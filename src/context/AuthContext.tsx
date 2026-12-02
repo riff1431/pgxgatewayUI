@@ -233,10 +233,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubOffer = subscribeToOfferUpdate((data) => {
       console.log('[WebSocket Event] Offer updated:', data)
       if (data.offer) {
-        setOffer(data.offer as OfferData)
+        const nextOffer = data.offer as OfferData
+        setOffer(nextOffer)
+        setMerchant((prev) => (prev ? { ...prev, offer: nextOffer } : null))
       }
       playMessageSound('incoming')
-      addToast('New Processing Offer Available', 'Your rates have been updated.', 'info')
+      addToast('Processing Terms Updated', 'Your processing offer and rates are updated live.', 'info')
     })
 
     // Real-time incoming notification / message handler

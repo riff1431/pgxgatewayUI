@@ -7,7 +7,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -20,7 +20,7 @@ interface GatewayMeta {
   defaultHoldDays: number
   defaultReserveRate: number
   defaultReserveDays: number
-  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky'
+  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky' | 'fuchsia'
 }
 
 const GATEWAYS: GatewayMeta[] = [
@@ -88,6 +88,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 0,
     defaultReserveDays: 0,
     accent: 'sky',
+  },
+  {
+    id: 'ultimate',
+    key: 'ultimate',
+    title: 'PGX Ultimate Combined (Bridge 6)',
+    tag: 'All-in-One #6',
+    defaultLabel: 'Cards, Wallets & Crypto',
+    defaultFee: 9.0,
+    defaultFixedDollars: 0,
+    defaultHoldDays: 3,
+    defaultReserveRate: 0,
+    defaultReserveDays: 0,
+    accent: 'fuchsia',
   },
 ]
 
@@ -271,6 +284,7 @@ export default function MerchantGatewayConfigCard({
             amber: 'border-amber-400/60 bg-amber-500/10',
             purple: 'border-purple-400/60 bg-purple-500/10',
             sky: 'border-sky-400/60 bg-sky-500/10',
+            fuchsia: 'border-fuchsia-400/60 bg-fuchsia-500/10',
             cyan: 'border-cyan-400/60 bg-cyan-500/10',
           }
           const borderCls = d.enabled ? accentBorderMap[gw.accent] : 'border-slate-800 bg-[#040817]'
