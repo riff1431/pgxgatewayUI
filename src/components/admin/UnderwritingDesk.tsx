@@ -33,6 +33,9 @@ import {
   type PaginationMeta,
 } from '@/lib/adminApi'
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
+import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
+import { formatMessageDateTime } from '@/lib/messageStatus'
+import { subscribeToMessageDelivered, subscribeToMessageRead } from '@/lib/socket'
 import ApplicationReviewModal from './ApplicationReviewModal'
 import DocumentViewerModal, { type KycDocumentItem } from './DocumentViewerModal'
 import ArxopayCryptoPaymentModal from './ArxopayCryptoPaymentModal'
@@ -483,6 +486,56 @@ export default function UnderwritingDesk({
       setLoadingMessages(false)
     }
   }
+
+  // Real-time delivery & read receipt updates while admin message thread is open
+  useEffect(() => {
+    if (!messagingApp?._id) return
+    const targetId = messagingApp._id
+    const unsubDeliv = subscribeToMessageDelivered((data) => {
+      if (data.merchantId && data.merchantId !== targetId) return
+      setMessageHistory((prev) =>
+        prev.map((m) =>
+          m.senderRole !== 'merchant' && !m.deliveredAt
+            ? { ...m, deliveredAt: data.deliveredAt || new Date().toISOString() }
+            : m
+        )
+      )
+    })
+    const unsubRead = subscribeToMessageRead((data) => {
+      if (data.merchantId && data.merchantId !== targetId) return
+      if (data.all) {
+        setMessageHistory((prev) =>
+          prev.map((m) =>
+            m.senderRole !== 'merchant'
+              ? {
+                  ...m,
+                  isRead: true,
+                  deliveredAt: m.deliveredAt || data.deliveredAt || data.readAt || null,
+                  readAt: m.readAt || data.readAt || new Date().toISOString(),
+                }
+              : m
+          )
+        )
+      } else if (data.id) {
+        setMessageHistory((prev) =>
+          prev.map((m) =>
+            m._id === data.id
+              ? {
+                  ...m,
+                  isRead: true,
+                  deliveredAt: m.deliveredAt || data.deliveredAt || data.readAt || null,
+                  readAt: data.readAt || m.readAt || new Date().toISOString(),
+                }
+              : m
+          )
+        )
+      }
+    })
+    return () => {
+      unsubDeliv()
+      unsubRead()
+    }
+  }, [messagingApp?._id])
 
   // Send Message
   const handleSendMessage = async () => {
@@ -1378,21 +1431,37 @@ export default function UnderwritingDesk({
                   No prior messages. Send a message to initiate communication.
                 </div>
               ) : (
-                messageHistory.map((m) => (
-                  <div
-                    key={m._id}
-                    className={`p-2.5 rounded-xl max-w-[85%] ${
-                      m.senderRole === 'admin' || m.senderRole === 'system'
-                        ? 'ml-auto bg-purple-900/40 border border-purple-500/30 text-white'
-                        : 'mr-auto bg-slate-800/60 border border-slate-700/60 text-slate-200'
-                    }`}
-                  >
-                    <div className="text-[9px] font-mono opacity-70 mb-1">
-                      {m.senderName || (m.senderRole === 'admin' ? 'Underwriter' : 'Merchant')}
+                messageHistory.map((m) => {
+                  const isStaff = m.senderRole === 'admin' || m.senderRole === 'system'
+                  return (
+                    <div
+                      key={m._id}
+                      className={`p-2.5 rounded-xl max-w-[85%] space-y-1 ${
+                        isStaff
+                          ? 'ml-auto bg-purple-900/40 border border-purple-500/30 text-white'
+                          : 'mr-auto bg-slate-800/60 border border-slate-700/60 text-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[9px] font-mono opacity-75">
+                        <span>{m.senderName || (m.senderRole === 'admin' ? 'Underwriter' : 'Merchant')}</span>
+                        <span>{formatMessageDateTime(m.createdAt)}</span>
+                      </div>
+                      {m.title && (
+                        <div className="text-[11px] font-bold text-cyan-200/90">{m.title}</div>
+                      )}
+                      <div>{m.content}</div>
+                      {isStaff && (
+                        <div className="flex justify-end pt-0.5">
+                          <MessageDeliveryBadge
+                            deliveredAt={m.deliveredAt}
+                            isSeen={Boolean(m.isRead)}
+                            seenAt={m.readAt}
+                          />
+                        </div>
+                      )}
                     </div>
-                    <div>{m.content}</div>
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
 

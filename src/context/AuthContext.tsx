@@ -267,17 +267,46 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })
 
-    // Real-time read receipt handler
+    // Real-time read receipt handler (handles both merchant reading admin messages & admin reading merchant messages)
     const unsubRead = subscribeToMessageRead((data) => {
       console.log('[WebSocket Event] Message marked read:', data)
       if (typeof data.unreadCount === 'number') {
         setUnreadCount(data.unreadCount)
       }
-      if (data.all) {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+      if (data.merchantMessagesRead) {
+        setNotifications((prev) =>
+          prev.map((n) =>
+            n.senderRole === 'merchant'
+              ? {
+                  ...n,
+                  deliveredAt: n.deliveredAt || data.deliveredAt || data.adminReadAt || null,
+                  adminRead: true,
+                  adminReadAt: n.adminReadAt || data.adminReadAt || null,
+                }
+              : n
+          )
+        )
+      } else if (data.all) {
+        setNotifications((prev) =>
+          prev.map((n) => ({
+            ...n,
+            isRead: true,
+            deliveredAt: n.deliveredAt || data.deliveredAt || data.readAt || null,
+            readAt: n.readAt || data.readAt || null,
+          }))
+        )
       } else if (data.id) {
         setNotifications((prev) =>
-          prev.map((n) => (n._id === data.id ? { ...n, isRead: true, readAt: data.readAt } : n))
+          prev.map((n) =>
+            n._id === data.id
+              ? {
+                  ...n,
+                  isRead: true,
+                  deliveredAt: n.deliveredAt || data.deliveredAt || data.readAt || null,
+                  readAt: data.readAt || n.readAt,
+                }
+              : n
+          )
         )
       }
     })

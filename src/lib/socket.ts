@@ -85,9 +85,31 @@ export function subscribeToNotifications(
   }
 }
 
-// Real-Time Read Status Synchronization
+export interface MessageReadEventPayload {
+  id?: string
+  merchantId?: string
+  isRead?: boolean
+  deliveredAt?: string
+  readAt?: string
+  all?: boolean
+  unreadCount?: number
+  merchantMessagesRead?: boolean
+  adminReadAt?: string
+}
+
+// Real-Time Delivery & Read Status Synchronization
+export function subscribeToMessageDelivered(
+  callback: (data: { merchantId?: string; deliveredAt?: string }) => void
+): () => void {
+  const s = socket || initSocketConnection()
+  s.on('message:delivered', callback)
+  return () => {
+    s.off('message:delivered', callback)
+  }
+}
+
 export function subscribeToMessageRead(
-  callback: (data: { id?: string; isRead?: boolean; readAt?: string; all?: boolean; unreadCount: number }) => void
+  callback: (data: MessageReadEventPayload) => void
 ): () => void {
   const s = socket || initSocketConnection()
   s.on('message:read', callback)

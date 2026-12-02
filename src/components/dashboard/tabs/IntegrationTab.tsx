@@ -33,6 +33,8 @@ import {
 import type { SetupStatusResponse, SetupMessageItem } from '@/lib/setupApi'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
+import { formatMessageDateTime } from '@/lib/messageStatus'
 
 function GithubIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -109,7 +111,7 @@ export default function IntegrationTab() {
       setPreferredDomain(data.preferredDomain || data.websiteDomain || '')
 
       if (data.merchantId) {
-        const msgs = await fetchSetupMessages(data.merchantId)
+        const msgs = await fetchSetupMessages(data.merchantId, 'merchant')
         setMessages(msgs)
       }
     } catch (err: unknown) {
@@ -128,7 +130,7 @@ export default function IntegrationTab() {
     }
     const interval = setInterval(() => {
       if (setupData?.merchantId) {
-        fetchSetupMessages(setupData.merchantId)
+        fetchSetupMessages(setupData.merchantId, 'merchant')
           .then((msgs) => setMessages(msgs))
           .catch(() => {})
       }
@@ -1427,7 +1429,7 @@ PGX_MERCHANT_REF_ID=${merchantRef}`}</pre>
                               {isMe ? t('dashboard.integrationTab.you') : t('dashboard.integrationTab.superAdminEngineer')}
                             </span>
                             <span>•</span>
-                            <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                            <span>{formatMessageDateTime(m.createdAt)}</span>
                           </div>
                           <div
                             className={`max-w-[75%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${
@@ -1438,6 +1440,13 @@ PGX_MERCHANT_REF_ID=${merchantRef}`}</pre>
                           >
                             {m.message}
                           </div>
+                          {isMe && (
+                            <MessageDeliveryBadge
+                              deliveredAt={m.deliveredAt}
+                              isSeen={Boolean(m.read)}
+                              seenAt={m.readAt}
+                            />
+                          )}
                         </div>
                       )
                     })

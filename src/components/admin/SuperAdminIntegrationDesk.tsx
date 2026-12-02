@@ -22,6 +22,8 @@ import {
   sendSetupChatMessage,
 } from '@/lib/setupApi'
 import type { AdminIntegrationMerchant, SetupMessageItem } from '@/lib/setupApi'
+import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
+import { formatMessageDateTime } from '@/lib/messageStatus'
 
 function GithubIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -83,12 +85,12 @@ export default function SuperAdminIntegrationDesk({ onSuccessToast, onErrorToast
   // When active merchant changes, load chat messages
   useEffect(() => {
     if (activeMerchant) {
-      fetchSetupMessages(activeMerchant._id)
+      fetchSetupMessages(activeMerchant._id, 'super_admin')
         .then((msgs) => setMessages(msgs))
         .catch(() => {})
 
       const interval = setInterval(() => {
-        fetchSetupMessages(activeMerchant._id)
+        fetchSetupMessages(activeMerchant._id, 'super_admin')
           .then((msgs) => setMessages(msgs))
           .catch(() => {})
       }, 6000)
@@ -575,7 +577,7 @@ export default function SuperAdminIntegrationDesk({ onSuccessToast, onErrorToast
                       >
                         <div className="text-[10px] text-slate-400">
                           {isSuper ? 'Super Admin (You)' : activeMerchant.fullName} •{' '}
-                          {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {formatMessageDateTime(m.createdAt)}
                         </div>
                         <div
                           className={`max-w-[75%] px-3.5 py-2 rounded-2xl text-xs leading-relaxed ${
@@ -586,6 +588,13 @@ export default function SuperAdminIntegrationDesk({ onSuccessToast, onErrorToast
                         >
                           {m.message}
                         </div>
+                        {isSuper && (
+                          <MessageDeliveryBadge
+                            deliveredAt={m.deliveredAt}
+                            isSeen={Boolean(m.read)}
+                            seenAt={m.readAt}
+                          />
+                        )}
                       </div>
                     )
                   })

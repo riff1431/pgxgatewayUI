@@ -77,6 +77,8 @@ export interface SetupMessageItem {
   senderName: string
   message: string
   read: boolean
+  deliveredAt?: string | null
+  readAt?: string | null
   createdAt: string
 }
 
@@ -542,8 +544,12 @@ export async function uploadInvoiceProof(
 // ----------------------------------------------------
 // MESSAGING API CALLS
 // ----------------------------------------------------
-export async function fetchSetupMessages(merchantId: string): Promise<SetupMessageItem[]> {
-  const res = await fetch(`${API_BASE}/setup/chat/${merchantId}`)
+export async function fetchSetupMessages(
+  merchantId: string,
+  viewer?: 'merchant' | 'super_admin'
+): Promise<SetupMessageItem[]> {
+  const qs = viewer ? `?viewer=${encodeURIComponent(viewer)}` : ''
+  const res = await fetch(`${API_BASE}/setup/chat/${merchantId}${qs}`)
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || 'Failed to load messages')
   return json.messages || []

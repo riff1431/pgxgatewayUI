@@ -23,6 +23,8 @@ import {
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { type ApiNotification } from '@/lib/api'
+import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
+import { formatMessageDateTime } from '@/lib/messageStatus'
 
 // Label color map for glowing cyberpunk aesthetic
 const LABEL_COLORS: Record<string, { bg: string; border: string; text: string; glow: string }> = {
@@ -569,12 +571,7 @@ export default function MessagesTab() {
 
                       {/* Timestamp */}
                       <span className="text-[10px] text-slate-400 font-mono ms-auto">
-                        {new Date(msg.createdAt).toLocaleString([], {
-                          month: 'short',
-                          day: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                        {formatMessageDateTime(msg.createdAt)}
                       </span>
                     </div>
 
@@ -599,10 +596,18 @@ export default function MessagesTab() {
                         })
                       ) : null}
 
-                      {msg.readAt && (
-                        <span className="text-[10px] text-slate-500 font-mono flex items-center gap-1">
-                          <Check className="h-3 w-3 text-cyan-400" /> {t('dashboard.messagesTab.readTag')}
-                        </span>
+                      {msg.senderRole === 'merchant' ? (
+                        <MessageDeliveryBadge
+                          deliveredAt={msg.deliveredAt}
+                          isSeen={Boolean(msg.adminRead)}
+                          seenAt={msg.adminReadAt}
+                        />
+                      ) : (
+                        <MessageDeliveryBadge
+                          deliveredAt={msg.deliveredAt || msg.createdAt}
+                          isSeen={Boolean(msg.isRead)}
+                          seenAt={msg.readAt}
+                        />
                       )}
                     </div>
 
@@ -677,8 +682,21 @@ export default function MessagesTab() {
                     </span>
                   )}
                   <span className="text-[10px] text-slate-400 font-mono">
-                    {new Date(selectedMessage.createdAt).toLocaleString()}
+                    {formatMessageDateTime(selectedMessage.createdAt)}
                   </span>
+                  {selectedMessage.senderRole === 'merchant' ? (
+                    <MessageDeliveryBadge
+                      deliveredAt={selectedMessage.deliveredAt}
+                      isSeen={Boolean(selectedMessage.adminRead)}
+                      seenAt={selectedMessage.adminReadAt}
+                    />
+                  ) : (
+                    <MessageDeliveryBadge
+                      deliveredAt={selectedMessage.deliveredAt || selectedMessage.createdAt}
+                      isSeen={Boolean(selectedMessage.isRead)}
+                      seenAt={selectedMessage.readAt}
+                    />
+                  )}
                 </div>
                 <h3 className="text-lg sm:text-xl font-black text-white">
                   {selectedMessage.title}

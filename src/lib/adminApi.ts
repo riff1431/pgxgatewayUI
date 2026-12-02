@@ -366,7 +366,10 @@ export interface MerchantMessageItem {
   labels?: string[]
   priority?: 'low' | 'normal' | 'high' | 'urgent'
   isRead: boolean
+  deliveredAt?: string | null
   readAt?: string | null
+  adminRead?: boolean
+  adminReadAt?: string | null
   replyTo?: string | null
   createdAt: string
   updatedAt: string
