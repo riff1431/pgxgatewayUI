@@ -19,14 +19,20 @@ interface WalletBridgeConfigCardProps {
 }
 
 const COMMON_PROVIDERS = [
-  { id: 'stripe', label: 'stripe — Stripe (US/EU)' },
-  { id: 'creditcard', label: 'creditcard — Stix Card' },
-  { id: 'applepay', label: 'applepay — Apple Pay' },
-  { id: 'googlepay', label: 'googlepay — Google Pay' },
-  { id: 'banxa', label: 'banxa — Banxa' },
-  { id: 'meld', label: 'meld — Meld (Multi)' },
-  { id: 'rampnetwork', label: 'rampnetwork — Ramp Network' },
-  { id: 'paypal', label: 'paypal — PayPal (USA)' },
+  { id: 'stripe', label: 'stripe — Stripe (US/EU)', name: 'Stripe (US/EU)' },
+  { id: 'creditcard', label: 'creditcard — Stix Card', name: 'Stix Card' },
+  { id: 'applepay', label: 'applepay — Apple Pay', name: 'Apple Pay' },
+  { id: 'googlepay', label: 'googlepay — Google Pay', name: 'Google Pay' },
+  { id: 'banxa', label: 'banxa — Banxa', name: 'Banxa' },
+  { id: 'meld', label: 'meld — Meld (Multi)', name: 'Meld (Multi)' },
+  { id: 'rampnetwork', label: 'rampnetwork — Ramp Network', name: 'Ramp Network' },
+  { id: 'paypal', label: 'paypal — PayPal (USA)', name: 'PayPal (USA)' },
+  { id: 'robinhood', label: 'robinhood — Robinhood (USA)', name: 'Robinhood (USA)' },
+  { id: 'revolut', label: 'revolut — Revolut (EU/EEA)', name: 'Revolut (EU/EEA)' },
+  { id: 'coinbase', label: 'coinbase — Coinbase Pay', name: 'Coinbase Pay' },
+  { id: 'alchemypay', label: 'alchemypay — Alchemy Pay', name: 'Alchemy Pay' },
+  { id: 'moonpay', label: 'moonpay — MoonPay', name: 'MoonPay' },
+  { id: 'transfi', label: 'transfi — TransFi', name: 'TransFi' },
 ]
 
 export default function WalletBridgeConfigCard({
@@ -61,6 +67,25 @@ export default function WalletBridgeConfigCard({
       setChecking(false)
     }
   }
+
+  const toggleAllowedProvider = (id: string) => {
+    const clean = id.toLowerCase()
+    const current = state.allowedProviders || []
+    const exists = current.includes(clean)
+    const next = exists ? current.filter((x) => x !== clean) : [...current, clean]
+    onChange({ ...state, allowedProviders: next })
+  }
+
+  const railPool: UpstreamWalletProviderItem[] = (() => {
+    const map = new Map<string, UpstreamWalletProviderItem>()
+    for (const p of COMMON_PROVIDERS) {
+      map.set(p.id, { id: p.id, provider_name: p.name, status: 'documented' })
+    }
+    for (const item of upstreamList) {
+      map.set(item.id.toLowerCase(), item)
+    }
+    return Array.from(map.values())
+  })()
 
   return (
     <div className={`rounded-3xl bg-[#060b20]/90 border ${borderAccent} p-6 sm:p-8 space-y-6 w-full max-w-full min-w-0`}>
@@ -124,45 +149,137 @@ export default function WalletBridgeConfigCard({
 
       {/* Checkout Routing Mode & Preferred Provider */}
       {provider === 'paygate' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-200">Checkout Routing Mode</label>
-            <select
-              value={state.routingMode}
-              onChange={(e) =>
-                onChange({ ...state, routingMode: e.target.value === 'provider' ? 'provider' : 'multi' })
-              }
-              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white text-xs focus:outline-none"
-            >
-              <option value="multi">Smart Multi-Provider Hosted (Geo-adaptive pay.php)</option>
-              <option value="provider">Direct Single Provider (e.g. Stripe US/EU)</option>
-            </select>
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-200">Checkout Routing Mode</label>
+              <select
+                value={state.routingMode}
+                onChange={(e) => {
+                  const nextMode =
+                    e.target.value === 'provider'
+                      ? 'provider'
+                      : e.target.value === 'selected'
+                        ? 'selected'
+                        : 'multi'
+                  const nextAllowed =
+                    nextMode === 'selected' && (!state.allowedProviders || state.allowedProviders.length === 0)
+                      ? ['stripe', 'creditcard', 'applepay', 'googlepay']
+                      : state.allowedProviders
+                  onChange({ ...state, routingMode: nextMode, allowedProviders: nextAllowed })
+                }}
+                className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white text-xs focus:outline-none"
+              >
+                <option value="selected">Selected Rails Only (PGX Custom Checkout Picker)</option>
+                <option value="multi">Smart Multi-Provider Hosted (All Geo Rails)</option>
+                <option value="provider">Direct Single Provider (Skip Picker, e.g. Stripe)</option>
+              </select>
+            </div>
+
+            {state.routingMode === 'provider' ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-200">
+                  Direct Provider (used when Direct Single mode is selected)
+                </label>
+                <select
+                  value={COMMON_PROVIDERS.some((p) => p.id === state.defaultProvider) ? state.defaultProvider : 'stripe'}
+                  onChange={(e) => onChange({ ...state, defaultProvider: e.target.value })}
+                  className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
+                >
+                  {COMMON_PROVIDERS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-400">
+                  Buyers go straight to this single rail without an extra selection step.
+                </p>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-[#030614] border border-purple-500/25 text-[11px] text-slate-300 flex items-center justify-between gap-3">
+                <div>
+                  <span className="font-bold text-purple-300 block">
+                    {state.routingMode === 'selected'
+                      ? `${state.allowedProviders?.length || 0} rails selected for buyers`
+                      : 'Hosted Multi-Provider Mode'}
+                  </span>
+                  <span className="text-slate-400">
+                    {state.routingMode === 'selected'
+                      ? 'Only checked rails below appear on the PGX checkout page.'
+                      : 'Shows all geo-available rails automatically.'}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-200">
-              Preferred Direct Provider (used when Direct mode is selected)
-            </label>
-            <select
-              value={COMMON_PROVIDERS.some((p) => p.id === state.defaultProvider) ? state.defaultProvider : 'custom'}
-              onChange={(e) => {
-                const v = e.target.value
-                if (v !== 'custom') {
-                  onChange({ ...state, defaultProvider: v })
-                }
-              }}
-              className="w-full px-4 py-2.5 rounded-xl bg-[#030614] border border-cyan-500/30 text-white font-mono text-xs focus:outline-none"
-            >
-              {COMMON_PROVIDERS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-slate-400">
-              Note: <code className="text-cyan-300">stripe</code> supports USD (USA buyers) &amp; EUR (EU buyers); non-USD/EUR orders automatically fall back to Smart Multi-Provider.
-            </p>
-          </div>
+          {state.routingMode === 'selected' && (
+            <div className="p-4 rounded-2xl bg-[#030614] border border-purple-500/30 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-white block">
+                    Select Which Gate 4 Rails Customers Can Choose
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Checked rails appear inside PGX&apos;s white-label rail selector with automatic decline recommendations.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...state,
+                        allowedProviders: ['stripe', 'creditcard', 'applepay', 'googlepay'],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-purple-500/15 border border-purple-400/40 text-purple-200 hover:bg-purple-500/25 cursor-pointer"
+                  >
+                    Cards Preset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckProviders()}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+                  >
+                    Sync Live List
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 max-h-52 overflow-y-auto pr-1">
+                {railPool.map((item) => {
+                  const id = item.id.toLowerCase()
+                  const checked = (state.allowedProviders || []).includes(id)
+                  return (
+                    <label
+                      key={id}
+                      className={`p-2.5 rounded-xl border text-left cursor-pointer flex items-start gap-2 transition-colors ${
+                        checked
+                          ? 'bg-purple-500/15 border-purple-400/60 text-white'
+                          : 'bg-[#060b20] border-slate-800 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleAllowedProvider(id)}
+                        className="accent-purple-400 mt-0.5 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold truncate">{item.provider_name}</div>
+                        <div className="text-[10px] font-mono text-slate-400 truncate">
+                          {id}
+                          {item.minimum_amount ? ` · $${item.minimum_amount}+` : ''}
+                        </div>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="p-3.5 rounded-xl bg-[#030614] border border-sky-500/25 text-xs text-slate-300 leading-relaxed">

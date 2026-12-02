@@ -152,8 +152,9 @@ export interface WalletBridgeSettingsPayload {
   checkoutBaseUrl?: string
   statusBaseUrl?: string
   whiteLabelDomain?: string
-  routingMode?: 'multi' | 'provider'
+  routingMode?: 'multi' | 'provider' | 'selected'
   defaultProvider?: string
+  allowedProviders?: string[]
   webhookBaseUrl?: string
 }
 
@@ -165,8 +166,9 @@ export interface WalletBridgeSettingsResponse {
   checkoutBaseUrl: string
   statusBaseUrl: string
   whiteLabelDomain: string
-  routingMode: 'multi' | 'provider'
+  routingMode: 'multi' | 'provider' | 'selected'
   defaultProvider: string
+  allowedProviders: string[]
   webhookBaseUrl: string
 }
 
@@ -184,6 +186,7 @@ export function createDefaultWalletBridgeState(
       whiteLabelDomain: '',
       routingMode: 'multi',
       defaultProvider: 'stripe',
+      allowedProviders: ['stripe', 'creditcard', 'applepay', 'googlepay'],
       webhookBaseUrl: 'https://api.pgxgateway.com/api/v1/webhooks/wallet-bridge',
     }
   }
@@ -197,6 +200,7 @@ export function createDefaultWalletBridgeState(
     whiteLabelDomain: '',
     routingMode: 'multi',
     defaultProvider: 'stripe',
+    allowedProviders: [],
     webhookBaseUrl: 'https://api.pgxgateway.com/api/v1/webhooks/wallet-bridge',
   }
 }
@@ -207,6 +211,12 @@ export function mapWalletBridgeResponseToState(
 ): WalletBridgeSettingsResponse {
   const def = createDefaultWalletBridgeState(provider)
   if (!res) return def
+  const routingMode: 'multi' | 'provider' | 'selected' =
+    provider === 'paygate' && res.routingMode === 'selected'
+      ? 'selected'
+      : res.routingMode === 'provider'
+        ? 'provider'
+        : 'multi'
   return {
     enabled: Boolean(res.enabled),
     isConfigured: Boolean(res.isConfigured),
@@ -215,8 +225,9 @@ export function mapWalletBridgeResponseToState(
     checkoutBaseUrl: res.checkoutBaseUrl || def.checkoutBaseUrl,
     statusBaseUrl: res.statusBaseUrl || def.statusBaseUrl,
     whiteLabelDomain: res.whiteLabelDomain || '',
-    routingMode: res.routingMode === 'provider' ? 'provider' : 'multi',
+    routingMode,
     defaultProvider: res.defaultProvider || 'stripe',
+    allowedProviders: Array.isArray(res.allowedProviders) ? res.allowedProviders : def.allowedProviders,
     webhookBaseUrl: res.webhookBaseUrl || def.webhookBaseUrl,
   }
 }

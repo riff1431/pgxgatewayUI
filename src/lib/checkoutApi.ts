@@ -57,6 +57,25 @@ export interface CheckoutSessionStatus {
   message?: string
 }
 
+export interface WalletBridgeRailOption {
+  id: string
+  label: string
+  subtitle: string
+  minAmount?: number
+  minCurrency?: string
+}
+
+export interface WalletBridgeSessionInfo {
+  sessionId: string
+  status: string
+  amount: number
+  currency: string
+  productName: string
+  paymentRef: string
+  merchantName: string
+  rails: WalletBridgeRailOption[]
+}
+
 export const checkoutApi = {
   getPublicMerchant: async (refId: string): Promise<PublicMerchantProfile | null> => {
     try {
@@ -139,5 +158,34 @@ export const checkoutApi = {
       throw new Error(json.message || `Checkout initiation failed with status ${res.status}`)
     }
     return json
+  },
+
+  getWalletBridgeSession: async (sessionId: string): Promise<WalletBridgeSessionInfo> => {
+    const res = await fetch(`${API_BASE}/checkout/wallet-session/${encodeURIComponent(sessionId.trim())}`)
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to load checkout session.')
+    }
+    return json.session as WalletBridgeSessionInfo
+  },
+
+  resolveWalletBridgeRail: async (
+    sessionId: string,
+    providerId: string,
+    email?: string
+  ): Promise<{ url: string; providerId: string }> => {
+    const query = new URLSearchParams({ provider: providerId })
+    if (email?.trim()) {
+      query.set('email', email.trim())
+    }
+    const res = await fetch(
+      `${API_BASE}/checkout/wallet-session/${encodeURIComponent(sessionId.trim())}/resolve?${query.toString()}`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.url) {
+      throw new Error(json.message || 'Unable to connect to the selected card rail.')
+    }
+    return { url: json.url as string, providerId: (json.providerId as string) || providerId }
   },
 }
