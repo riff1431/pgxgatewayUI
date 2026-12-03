@@ -142,7 +142,7 @@ export default function ApplicationReviewModal({
     paygate: { short: 'WithoutKYC / PayGate (#4)', full: 'WithoutKYC / PayGate.to (#4)' },
     card2crypto: { short: 'Card2Crypto (#5)', full: 'Card2Crypto (#5)' },
     ultimate: { short: 'PGX Ultimate (#6)', full: 'PGX Ultimate Combined (1pay + PayGate + C2C #6)' },
-    zenvora: { short: 'Zendora Digital (#7)', full: 'Zendora Digital (Stripe #3)' },
+    zenvora: { short: 'Zenvora Digital (#7)', full: 'Zenvora Digital (Stripe #3)' },
   }
 
   useEffect(() => {

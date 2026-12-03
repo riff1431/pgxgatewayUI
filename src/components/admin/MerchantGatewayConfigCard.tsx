@@ -105,7 +105,7 @@ const GATEWAYS: GatewayMeta[] = [
   {
     id: 'zenvora',
     key: 'zenvora',
-    title: 'Zendora Digital (Bridge 7)',
+    title: 'Zenvora Digital (Bridge 7)',
     tag: 'Stripe #3',
     defaultLabel: 'Credit / Debit Card',
     defaultFee: 12.0,

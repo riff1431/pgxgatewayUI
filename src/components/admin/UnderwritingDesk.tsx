@@ -1075,7 +1075,7 @@ export default function UnderwritingDesk({
                                   zenvora: {
                                     short: 'Zenvora #7',
                                     cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/40',
-                                    title: 'Zendora Digital Bridge (Stripe #3 — zenvoradigital.shop)',
+                                    title: 'Zenvora Digital Bridge (Stripe #3 — zenvoradigital.shop)',
                                   },
                                 } as const
 
