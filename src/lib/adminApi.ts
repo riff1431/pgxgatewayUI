@@ -208,6 +208,8 @@ export interface ApplicationItem {
   resellerId?: string
   tier?: number
   unreadMessagesCount?: number
+  lastMerchantMessageAt?: string | null
+  deskSortAt?: string
   fullName: string
   businessEmail: string
   phone: string
@@ -549,10 +551,11 @@ export const adminApi = {
     return adminRequest<AdminStats>(`/admin/stats${qs}`, { method: 'GET' })
   },
 
-  getApplications: async (params?: { status?: string; search?: string; page?: number; limit?: number | 'all'; resellerId?: string }) => {
+  getApplications: async (params?: { status?: string; search?: string; unreadOnly?: boolean; page?: number; limit?: number | 'all'; resellerId?: string }) => {
     const query = new URLSearchParams()
     if (params?.status && params.status !== 'all') query.set('status', params.status)
     if (params?.search) query.set('search', params.search)
+    if (params?.unreadOnly) query.set('unreadOnly', 'true')
     if (params?.page) query.set('page', params.page.toString())
     if (params?.limit !== undefined) query.set('limit', params.limit.toString())
     if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)

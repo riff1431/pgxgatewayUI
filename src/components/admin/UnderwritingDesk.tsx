@@ -35,7 +35,11 @@ import {
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
 import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
 import { formatMessageDateTime } from '@/lib/messageStatus'
-import { subscribeToMessageDelivered, subscribeToMessageRead } from '@/lib/socket'
+import {
+  subscribeToAdminNewMessages,
+  subscribeToMessageDelivered,
+  subscribeToMessageRead,
+} from '@/lib/socket'
 import ApplicationReviewModal from './ApplicationReviewModal'
 import DocumentViewerModal, { type KycDocumentItem } from './DocumentViewerModal'
 import ArxopayCryptoPaymentModal from './ArxopayCryptoPaymentModal'
@@ -62,6 +66,7 @@ export default function UnderwritingDesk({
   })
 
   const [statusFilter, setStatusFilter] = useState<'all' | 'under_review' | 'approved' | 'rejected'>('all')
+  const [unreadOnlyFilter, setUnreadOnlyFilter] = useState(false)
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [resellerOptions, setResellerOptions] = useState<{ id: string; label: string }[]>([
     { id: 'all', label: 'All Portfolios (Direct + Partners)' },
@@ -181,7 +186,7 @@ export default function UnderwritingDesk({
   // Reset to page 1 when filters or search change
   useEffect(() => {
     setPage(1)
-  }, [statusFilter, searchQuery, tenantFilter, pageSize])
+  }, [statusFilter, unreadOnlyFilter, searchQuery, tenantFilter, pageSize])
 
   // Fetch Applications & Stats
   const fetchData = useCallback(async () => {
@@ -191,6 +196,7 @@ export default function UnderwritingDesk({
         adminApi.getApplications({
           status: statusFilter !== 'all' ? statusFilter : undefined,
           search: searchQuery || undefined,
+          unreadOnly: unreadOnlyFilter || undefined,
           resellerId: tenantFilter !== 'all' ? tenantFilter : undefined,
           page: pageSize === 'all' ? 1 : page,
           limit: pageSize,
@@ -225,11 +231,75 @@ export default function UnderwritingDesk({
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, showToast, onStatsChange])
+  }, [statusFilter, unreadOnlyFilter, searchQuery, tenantFilter, page, pageSize, showToast, onStatsChange])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  // Real-time rule: when any merchant sends a new message, bump that merchant straight to the top
+  useEffect(() => {
+    const unsub = subscribeToAdminNewMessages((payload) => {
+      const incoming = payload.message
+      const senderRole = incoming?.senderRole
+      if (senderRole && senderRole !== 'merchant') return
+
+      const targetId = payload.merchantId
+      if (!targetId) return
+
+      const msgAt = payload.lastMerchantMessageAt || incoming?.createdAt || new Date().toISOString()
+      const isCurrentlyOpen = messagingApp?._id === targetId
+
+      if (isCurrentlyOpen && incoming?._id && incoming.content) {
+        setMessageHistory((prev) => {
+          if (prev.some((m) => m._id === incoming._id)) return prev
+          const allowedTypes = ['system', 'offer', 'document', 'general', 'compliance', 'support'] as const
+          const msgType = allowedTypes.includes(incoming.type as (typeof allowedTypes)[number])
+            ? (incoming.type as MerchantMessageItem['type'])
+            : 'support'
+          const newEntry: MerchantMessageItem = {
+            _id: incoming._id!,
+            merchantId: targetId,
+            title: incoming.title || 'Merchant Inquiry',
+            content: incoming.content!,
+            senderRole: 'merchant',
+            senderName: incoming.senderName,
+            type: msgType,
+            isRead: true,
+            createdAt: msgAt,
+            updatedAt: msgAt,
+          }
+          return [newEntry, ...prev]
+        })
+        void adminApi.getMerchantMessages(targetId).catch(() => {})
+      }
+
+      let foundInLoadedList = false
+      setApplications((prev) => {
+        const idx = prev.findIndex((a) => a._id === targetId)
+        if (idx === -1) return prev
+        foundInLoadedList = true
+        const target = prev[idx]
+        const nextUnread = isCurrentlyOpen
+          ? 0
+          : typeof payload.adminUnreadCount === 'number'
+            ? payload.adminUnreadCount
+            : (target.unreadMessagesCount || 0) + 1
+        const updated: ApplicationItem = {
+          ...target,
+          lastMerchantMessageAt: msgAt,
+          deskSortAt: msgAt,
+          unreadMessagesCount: nextUnread,
+        }
+        return [updated, ...prev.filter((a) => a._id !== targetId)]
+      })
+
+      if (!foundInLoadedList) {
+        void fetchData()
+      }
+    })
+    return () => unsub()
+  }, [fetchData, messagingApp?._id])
 
   // Open Review Drawer
   const openReviewModal = (app: ApplicationItem, tab: 'dossier' | 'documents' | 'offer' = 'dossier') => {
@@ -732,6 +802,19 @@ export default function UnderwritingDesk({
               </button>
             )
           })}
+
+          <button
+            type="button"
+            onClick={() => setUnreadOnlyFilter((prev) => !prev)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+              unreadOnlyFilter
+                ? 'bg-rose-600 text-white shadow-[0_0_14px_rgba(244,63,94,0.55)] border border-rose-400'
+                : 'bg-[#08102a] text-slate-400 hover:text-white border border-slate-700/60 hover:border-slate-600'
+            }`}
+          >
+            <MessageSquare className={`h-3.5 w-3.5 ${unreadOnlyFilter ? 'text-white' : 'text-rose-400'}`} />
+            <span>Unread Messages</span>
+          </button>
         </div>
 
         {/* Search */}
@@ -871,6 +954,14 @@ export default function UnderwritingDesk({
                               <span className="text-[10px] text-slate-400 capitalize truncate max-w-[80px]">
                                 {app.industry?.replace('-', ' ') || 'General'}
                               </span>
+                              {app.lastMerchantMessageAt && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-cyan-500/10 text-cyan-300 border border-cyan-500/30"
+                                  title={`Last merchant message: ${formatMessageDateTime(app.lastMerchantMessageAt)}`}
+                                >
+                                  Msg · {formatMessageDateTime(app.lastMerchantMessageAt)}
+                                </span>
+                              )}
                               {isSuperAdmin && (() => {
                                 const cfgs = app.gatewayConfigs
                                 const bridgeMeta = {

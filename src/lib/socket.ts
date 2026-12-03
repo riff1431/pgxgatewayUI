@@ -129,6 +129,44 @@ export function subscribeToLabelsUpdated(
   }
 }
 
+export interface AdminNewMessageEventPayload {
+  merchantId?: string
+  adminUnreadCount?: number
+  unreadCount?: number
+  lastMerchantMessageAt?: string
+  merchant?: { id?: string; fullName?: string; legalName?: string; email?: string }
+  message?: {
+    _id?: string
+    merchantId?: string
+    senderRole?: string
+    senderName?: string
+    title?: string
+    content?: string
+    message?: string
+    type?: string
+    createdAt?: string
+  }
+}
+
+export function subscribeToAdminNewMessages(
+  callback: (data: AdminNewMessageEventPayload) => void
+): () => void {
+  const s = socket || initSocketConnection()
+  const handleMessage = (payload: AdminNewMessageEventPayload) => {
+    const merchantId =
+      payload?.merchantId ||
+      payload?.merchant?.id ||
+      (payload?.message?.merchantId ? String(payload.message.merchantId) : undefined)
+    callback({ ...payload, merchantId })
+  }
+  s.on('message:new', handleMessage)
+  s.on('setup_message_received', handleMessage)
+  return () => {
+    s.off('message:new', handleMessage)
+    s.off('setup_message_received', handleMessage)
+  }
+}
+
 // Real-Time Typing Indicators
 export function sendTypingIndicator(merchantId?: string, isStaff = false, isTyping = true): void {
   const s = socket || initSocketConnection()
