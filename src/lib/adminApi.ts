@@ -145,6 +145,7 @@ export type BridgeProfileType =
   | 'paygate'
   | 'card2crypto'
   | 'ultimate'
+  | 'zenvora'
 
 export type PayoutSourcePool = 'general' | '1pay_dash' | 'polygon_usdc' | 'stripe_ecom'
 
@@ -204,6 +205,7 @@ export interface MerchantGatewayConfigs {
   paygate?: MerchantGatewayRule
   card2crypto?: MerchantGatewayRule
   ultimate?: MerchantGatewayRule
+  zenvora?: MerchantGatewayRule
 }
 
 export interface ApplicationItem {

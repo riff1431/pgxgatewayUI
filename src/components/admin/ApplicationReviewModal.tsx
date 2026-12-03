@@ -142,6 +142,7 @@ export default function ApplicationReviewModal({
     paygate: { short: 'WithoutKYC / PayGate (#4)', full: 'WithoutKYC / PayGate.to (#4)' },
     card2crypto: { short: 'Card2Crypto (#5)', full: 'Card2Crypto (#5)' },
     ultimate: { short: 'PGX Ultimate (#6)', full: 'PGX Ultimate Combined (1pay + PayGate + C2C #6)' },
+    zenvora: { short: 'Zendora Digital (#7)', full: 'Zendora Digital (Stripe #3)' },
   }
 
   useEffect(() => {
@@ -856,9 +857,11 @@ export default function ApplicationReviewModal({
                                 ? 'text-sky-400'
                                 : selectedBridge === 'ultimate'
                                   ? 'text-fuchsia-400'
-                                  : selectedBridge === 'leads'
-                                    ? 'text-amber-400'
-                                    : 'text-cyan-300'
+                                  : selectedBridge === 'zenvora'
+                                    ? 'text-rose-400'
+                                    : selectedBridge === 'leads'
+                                      ? 'text-amber-400'
+                                      : 'text-cyan-300'
                         }`}
                       >
                         {(bridgeDisplayMap[selectedBridge] || bridgeDisplayMap.marketplace).short}

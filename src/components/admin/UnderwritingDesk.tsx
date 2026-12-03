@@ -1072,6 +1072,11 @@ export default function UnderwritingDesk({
                                     cls: 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/40',
                                     title: 'PGX Ultimate Combined (Bridge #6: 1pay + PayGate + C2C)',
                                   },
+                                  zenvora: {
+                                    short: 'Zenvora #7',
+                                    cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/40',
+                                    title: 'Zendora Digital Bridge (Stripe #3 — zenvoradigital.shop)',
+                                  },
                                 } as const
 
                                 type BridgeKey = keyof typeof bridgeMeta
@@ -1082,6 +1087,7 @@ export default function UnderwritingDesk({
                                 if (cfgs?.paygate?.enabled) enabledList.push('paygate')
                                 if (cfgs?.card2crypto?.enabled) enabledList.push('card2crypto')
                                 if (cfgs?.ultimate?.enabled) enabledList.push('ultimate')
+                                if (cfgs?.zenvora?.enabled) enabledList.push('zenvora')
 
                                 if (enabledList.length >= 2) {
                                   const combined = enabledList.map((b) => bridgeMeta[b].short).join(' + ')

@@ -7,7 +7,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -20,7 +20,7 @@ interface GatewayMeta {
   defaultHoldDays: number
   defaultReserveRate: number
   defaultReserveDays: number
-  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky' | 'fuchsia'
+  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky' | 'fuchsia' | 'rose'
 }
 
 const GATEWAYS: GatewayMeta[] = [
@@ -101,6 +101,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 0,
     defaultReserveDays: 0,
     accent: 'fuchsia',
+  },
+  {
+    id: 'zenvora',
+    key: 'zenvora',
+    title: 'Zendora Digital (Bridge 7)',
+    tag: 'Stripe #3',
+    defaultLabel: 'Credit / Debit Card',
+    defaultFee: 12.0,
+    defaultFixedDollars: 0.3,
+    defaultHoldDays: 14,
+    defaultReserveRate: 10,
+    defaultReserveDays: 60,
+    accent: 'rose',
   },
 ]
 
@@ -285,6 +298,7 @@ export default function MerchantGatewayConfigCard({
             purple: 'border-purple-400/60 bg-purple-500/10',
             sky: 'border-sky-400/60 bg-sky-500/10',
             fuchsia: 'border-fuchsia-400/60 bg-fuchsia-500/10',
+            rose: 'border-rose-400/60 bg-rose-500/10',
             cyan: 'border-cyan-400/60 bg-cyan-500/10',
           }
           const borderCls = d.enabled ? accentBorderMap[gw.accent] : 'border-slate-800 bg-[#040817]'
