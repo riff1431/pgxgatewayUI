@@ -589,22 +589,22 @@ Status: ${reseller.status.toUpperCase()}`
       )}
 
       {/* Top Header Bar */}
-      <header className="sticky top-3 z-30 w-full min-w-0 flex flex-wrap items-center justify-between gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-3xl bg-[#060b20]/95 border border-amber-400/40 backdrop-blur-2xl shadow-[0_0_30px_rgba(251,191,36,0.15)]">
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+      <header className="relative lg:sticky lg:top-3 z-30 w-full min-w-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 p-3 sm:p-4 rounded-2xl sm:rounded-3xl bg-[#060b20]/95 border border-amber-400/40 backdrop-blur-2xl shadow-[0_0_30px_rgba(251,191,36,0.15)]">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <Logo size="sm" />
-          <div className="h-8 w-px bg-amber-500/20 hidden xs:block" />
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/80 text-amber-300 text-[11px] sm:text-xs font-mono font-bold truncate">
+          <div className="h-8 w-px bg-amber-500/20 hidden md:block" />
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/80 text-amber-300 text-xs font-mono font-bold truncate">
             <ShieldCheck className="h-4 w-4 shrink-0" />
             <span className="truncate">SUPER ADMIN COMMAND CENTER</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Mobile Hamburger Menu Trigger */}
           <button
             type="button"
             onClick={() => setMobileSidebarOpen(true)}
-            className="lg:hidden px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(251,191,36,0.6)] border border-amber-300 transition-all shrink-0 active:scale-95"
+            className="lg:hidden px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-[0_0_15px_rgba(251,191,36,0.6)] border border-amber-300 transition-all shrink-0 active:scale-95"
             aria-label="Open Navigation Menu"
           >
             <Menu className="h-3.5 w-3.5" />
@@ -622,7 +622,7 @@ Status: ${reseller.status.toUpperCase()}`
               showToast('Refreshed', 'Telemetry synced.', 'success')
             }}
             disabled={loading || resellersLoading}
-            className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer"
+            className="p-2 sm:p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer"
             title="Refresh Ledger"
           >
             <RefreshCw className={`h-4 w-4 ${loading || resellersLoading ? 'animate-spin' : ''}`} />
@@ -630,9 +630,9 @@ Status: ${reseller.status.toUpperCase()}`
 
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-950/50 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold transition-all cursor-pointer"
+            className="flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-red-950/50 hover:bg-red-900/60 border border-red-500/40 text-red-300 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
             <span>End Session</span>
           </button>
         </div>
