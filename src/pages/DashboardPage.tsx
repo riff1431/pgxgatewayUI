@@ -197,14 +197,21 @@ export default function DashboardPage() {
             </div>
           </div>
           {!isArxo ? (
-            <button
-              type="button"
-              onClick={() => setIsSetupModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-cyan-500 text-white font-extrabold text-xs shadow-[0_0_16px_rgba(217,70,239,0.5)] hover:shadow-[0_0_24px_rgba(217,70,239,0.8)] hover:brightness-110 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
-              <span>{t('dashboard.layout.paySetupGoLiveBtn')}</span>
-            </button>
+            merchant?.offer?.isAvailable ? (
+              <button
+                type="button"
+                onClick={() => setIsSetupModalOpen(true)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-cyan-500 text-white font-extrabold text-xs shadow-[0_0_16px_rgba(217,70,239,0.5)] hover:shadow-[0_0_24px_rgba(217,70,239,0.8)] hover:brightness-110 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
+                <span>{t('dashboard.layout.paySetupGoLiveBtn')}</span>
+              </button>
+            ) : (
+              <div className="px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 font-bold text-xs shrink-0 flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-cyan-400" />
+                <span>Sandbox Testing Active</span>
+              </div>
+            )
           ) : (
             <div className="px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 font-bold text-xs shrink-0 flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.2)]">
               <ShieldCheck className="w-4 h-4 text-cyan-400" />

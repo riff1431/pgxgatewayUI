@@ -347,15 +347,6 @@ export default function UnderwritingDesk({
         status,
         approveMode,
         trialHours: 24,
-        offer: {
-          rate: offerRate,
-          volume: offerVolume,
-          settlement: offerSettlement,
-          reserve: offerReserve,
-          setupFee: offerSetupFee,
-          monthlyFee: offerMonthlyFee,
-          isAvailable: status === 'approved' ? true : Boolean(selectedApp.offer?.isAvailable),
-        },
         notes: reviewNotes,
       })
 
