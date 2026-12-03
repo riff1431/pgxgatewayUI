@@ -34,9 +34,13 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false)
   const [stats, setStats] = useState<AdminStats>({
     totalMerchants: 0,
+    withoutLive: 0,
     pendingReview: 0,
     approved: 0,
+    live: 0,
+    draft: 0,
     rejected: 0,
+    unreadMerchants: 0,
   })
   const [applications, setApplications] = useState<ApplicationItem[]>([])
 

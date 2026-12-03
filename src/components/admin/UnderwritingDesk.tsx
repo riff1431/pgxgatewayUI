@@ -51,6 +51,15 @@ interface UnderwritingDeskProps {
   onStatsChange?: (stats: AdminStats) => void
 }
 
+type ApplicationStatusFilter =
+  | 'without_live'
+  | 'all'
+  | 'under_review'
+  | 'approved'
+  | 'live'
+  | 'draft'
+  | 'rejected'
+
 export default function UnderwritingDesk({
   isSuperAdmin = false,
   onShowToast,
@@ -60,12 +69,16 @@ export default function UnderwritingDesk({
   const [loading, setLoading] = useState(false)
   const [stats, setStats] = useState<AdminStats>({
     totalMerchants: 0,
+    withoutLive: 0,
     pendingReview: 0,
     approved: 0,
+    live: 0,
+    draft: 0,
     rejected: 0,
+    unreadMerchants: 0,
   })
 
-  const [statusFilter, setStatusFilter] = useState<'all' | 'under_review' | 'approved' | 'rejected'>('all')
+  const [statusFilter, setStatusFilter] = useState<ApplicationStatusFilter>('without_live')
   const [unreadOnlyFilter, setUnreadOnlyFilter] = useState(false)
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [resellerOptions, setResellerOptions] = useState<{ id: string; label: string }[]>([
@@ -634,61 +647,122 @@ export default function UnderwritingDesk({
 
   const borderAccent = isSuperAdmin ? 'border-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.25)]' : 'border-cyan-400/80 shadow-[0_0_20px_rgba(0,240,255,0.3)]'
 
+  const liveCount = stats.live ?? 0
+  const draftCount = stats.draft ?? 0
+  const withoutLiveCount = stats.withoutLive ?? Math.max(0, stats.totalMerchants - liveCount)
+  const unreadMerchantsCount = stats.unreadMerchants ?? 0
+
+  const kpiCards: Array<{
+    filter: ApplicationStatusFilter
+    label: string
+    value: number
+    icon: typeof Users
+    borderCls: string
+    textCls: string
+    iconBoxCls: string
+  }> = [
+    {
+      filter: 'all',
+      label: 'Total Merchants',
+      value: stats.totalMerchants,
+      icon: Users,
+      borderCls: isSuperAdmin ? 'border-amber-500/40' : 'border-cyan-500/40',
+      textCls: isSuperAdmin ? 'text-amber-300' : 'text-cyan-300',
+      iconBoxCls: isSuperAdmin
+        ? 'bg-amber-500/10 border-amber-400/60 text-amber-300'
+        : 'bg-cyan-500/10 border-cyan-400/60 text-cyan-300',
+    },
+    {
+      filter: 'under_review',
+      label: 'Under Review',
+      value: stats.pendingReview,
+      icon: Clock,
+      borderCls: 'border-amber-400/60',
+      textCls: 'text-amber-300',
+      iconBoxCls: 'bg-amber-500/10 border-amber-400/60 text-amber-300',
+    },
+    {
+      filter: 'approved',
+      label: 'Approved (Trial)',
+      value: stats.approved,
+      icon: ShieldCheck,
+      borderCls: 'border-cyan-400/60',
+      textCls: 'text-cyan-300',
+      iconBoxCls: 'bg-cyan-500/10 border-cyan-400/60 text-cyan-300',
+    },
+    {
+      filter: 'live',
+      label: 'Live Active',
+      value: liveCount,
+      icon: Zap,
+      borderCls: 'border-emerald-400/60',
+      textCls: 'text-emerald-300',
+      iconBoxCls: 'bg-emerald-500/10 border-emerald-400/60 text-emerald-300',
+    },
+    {
+      filter: 'draft',
+      label: 'Draft / Incomplete',
+      value: draftCount,
+      icon: FileText,
+      borderCls: 'border-slate-500/50',
+      textCls: 'text-slate-300',
+      iconBoxCls: 'bg-slate-700/30 border-slate-500/60 text-slate-300',
+    },
+    {
+      filter: 'rejected',
+      label: 'Declined',
+      value: stats.rejected,
+      icon: ShieldAlert,
+      borderCls: 'border-red-400/60',
+      textCls: 'text-red-400',
+      iconBoxCls: 'bg-red-500/10 border-red-400/60 text-red-400',
+    },
+  ]
+
+  const filterTabs: Array<{
+    id: ApplicationStatusFilter
+    label: string
+    icon: typeof Boxes
+  }> = [
+    { id: 'without_live', label: `All Apps (w/o Live) (${withoutLiveCount})`, icon: Boxes },
+    { id: 'all', label: `All Applications (${stats.totalMerchants})`, icon: Users },
+    { id: 'under_review', label: `Pending Review (${stats.pendingReview})`, icon: Clock },
+    { id: 'approved', label: `Approved (${stats.approved})`, icon: ShieldCheck },
+    { id: 'live', label: `Live (${liveCount})`, icon: Zap },
+    { id: 'draft', label: `Draft (${draftCount})`, icon: FileText },
+    { id: 'rejected', label: `Declined (${stats.rejected})`, icon: XCircle },
+  ]
+
   return (
     <div className="space-y-5 w-full max-w-full min-w-0">
-      {/* SECTION 1: STATS KPI CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full min-w-0">
-        {/* Total Merchants */}
-        <div className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#060b20]/90 border ${isSuperAdmin ? 'border-amber-500/40' : 'border-cyan-500/40'} flex items-center justify-between gap-2 min-w-0`}>
-          <div className="min-w-0">
-            <div className={`text-[9px] sm:text-xs font-semibold ${isSuperAdmin ? 'text-amber-300' : 'text-cyan-300'} uppercase tracking-wider truncate`}>
-              Total Merchants
-            </div>
-            <div className="text-lg sm:text-3xl font-black text-white mt-0.5 sm:mt-1 truncate">{stats.totalMerchants}</div>
-          </div>
-          <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl ${isSuperAdmin ? 'bg-amber-500/10 border-amber-400/60 text-amber-300' : 'bg-cyan-500/10 border-cyan-400/60 text-cyan-300'} border flex items-center justify-center shrink-0`}>
-            <Users className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
-        </div>
-
-        {/* Pending Review */}
-        <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#060b20]/90 border border-amber-400/60 flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0">
-            <div className="text-[9px] sm:text-xs font-semibold text-amber-300 uppercase tracking-wider truncate">
-              Under Review
-            </div>
-            <div className="text-lg sm:text-3xl font-black text-amber-300 mt-0.5 sm:mt-1 truncate">{stats.pendingReview}</div>
-          </div>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-500/10 border border-amber-400/60 flex items-center justify-center text-amber-300 shrink-0">
-            <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
-        </div>
-
-        {/* Approved Active */}
-        <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#060b20]/90 border border-emerald-400/60 flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0">
-            <div className="text-[9px] sm:text-xs font-semibold text-emerald-300 uppercase tracking-wider truncate">
-              Approved
-            </div>
-            <div className="text-lg sm:text-3xl font-black text-emerald-300 mt-0.5 sm:mt-1 truncate">{stats.approved}</div>
-          </div>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/10 border border-emerald-400/60 flex items-center justify-center text-emerald-300 shrink-0">
-            <ShieldCheck className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
-        </div>
-
-        {/* Declined */}
-        <div className="p-3 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#060b20]/90 border border-red-400/60 flex items-center justify-between gap-2 min-w-0">
-          <div className="min-w-0">
-            <div className="text-[9px] sm:text-xs font-semibold text-red-400 uppercase tracking-wider truncate">
-              Declined
-            </div>
-            <div className="text-lg sm:text-3xl font-black text-red-400 mt-0.5 sm:mt-1 truncate">{stats.rejected}</div>
-          </div>
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-red-500/10 border border-red-400/60 flex items-center justify-center text-red-400 shrink-0">
-            <ShieldAlert className="h-4 w-4 sm:h-5 sm:w-5" />
-          </div>
-        </div>
+      {/* SECTION 1: COMPLETE DISJOINT BREAKDOWN KPI CARDS */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3 w-full min-w-0">
+        {kpiCards.map((card) => {
+          const CardIcon = card.icon
+          const isSelected = statusFilter === card.filter
+          return (
+            <button
+              key={card.filter}
+              type="button"
+              onClick={() => setStatusFilter(card.filter)}
+              className={`p-3 sm:p-4 rounded-2xl bg-[#060b20]/90 border ${card.borderCls} flex items-center justify-between gap-2 min-w-0 text-left transition-all cursor-pointer hover:brightness-110 ${
+                isSelected ? 'ring-1 ring-white/40 bg-[#0b1436]' : ''
+              }`}
+            >
+              <div className="min-w-0">
+                <div className={`text-[9px] sm:text-[10px] font-semibold ${card.textCls} uppercase tracking-wider truncate`}>
+                  {card.label}
+                </div>
+                <div className="text-lg sm:text-2xl font-black text-white mt-0.5 truncate">
+                  {card.value}
+                </div>
+              </div>
+              <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${card.iconBoxCls} border flex items-center justify-center shrink-0`}>
+                <CardIcon className="h-4 w-4" />
+              </div>
+            </button>
+          )
+        })}
       </div>
 
       {/* SECTION 2: PORTFOLIO SELECTOR FILTER BAR */}
@@ -774,31 +848,55 @@ export default function UnderwritingDesk({
         </div>
       )}
 
-      {/* SECTION 3: FILTER TABS & SEARCH BAR */}
-      <div className="w-full max-w-full min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        {/* Status Tabs */}
-        <div className="w-full sm:w-auto max-w-full min-w-0 overflow-x-auto no-scrollbar flex items-center gap-1.5 sm:gap-2 pb-1">
-          {[
-            { id: 'all', label: `All Applications (${stats.totalMerchants})`, icon: Boxes },
-            { id: 'under_review', label: `Pending Review (${stats.pendingReview})`, icon: Clock },
-            { id: 'approved', label: `Approved (${stats.approved})`, icon: ShieldCheck },
-            { id: 'rejected', label: `Declined (${stats.rejected})`, icon: XCircle },
-          ].map((tab) => {
+      {/* SECTION 3: NON-SCROLLING 2x4 / 4x2 FILTER GRID & SEARCH BAR */}
+      <div className="w-full max-w-full min-w-0 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Application Views ({withoutLiveCount} active queue + {liveCount} live = {stats.totalMerchants} total)
+          </div>
+          {/* Search */}
+          <div className="relative w-full sm:w-80 shrink-0 min-w-0">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search company, email, name..."
+              className="w-full rounded-xl border border-slate-700/60 bg-[#060c24] pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+            />
+          </div>
+        </div>
+
+        {/* 2 columns per row on mobile (1-2, 1-2), 4 columns x 2 rows on desktop — all visible without horizontal scrolling */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full">
+          {filterTabs.map((tab) => {
             const Icon = tab.icon
             const isActive = statusFilter === tab.id
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 min-w-0 ${
                   isActive
-                    ? 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white shadow-[0_0_15px_rgba(217,70,239,0.6)] border border-fuchsia-400'
-                    : 'bg-[#08102a] text-slate-400 hover:text-white border border-slate-700/60 hover:border-slate-600'
+                    ? tab.id === 'live'
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-500 text-slate-950 font-black shadow-[0_0_15px_rgba(16,185,129,0.5)] border border-emerald-300'
+                      : 'bg-gradient-to-r from-purple-700 to-fuchsia-600 text-white shadow-[0_0_15px_rgba(217,70,239,0.6)] border border-fuchsia-400'
+                    : 'bg-[#08102a] text-slate-300 hover:text-white border border-slate-700/60 hover:border-slate-500'
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    isActive
+                      ? tab.id === 'live'
+                        ? 'text-slate-950'
+                        : 'text-white'
+                      : tab.id === 'live'
+                        ? 'text-emerald-400'
+                        : 'text-slate-400'
+                  }`}
+                />
+                <span className="truncate">{tab.label}</span>
               </button>
             )
           })}
@@ -806,27 +904,15 @@ export default function UnderwritingDesk({
           <button
             type="button"
             onClick={() => setUnreadOnlyFilter((prev) => !prev)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 min-w-0 ${
               unreadOnlyFilter
                 ? 'bg-rose-600 text-white shadow-[0_0_14px_rgba(244,63,94,0.55)] border border-rose-400'
-                : 'bg-[#08102a] text-slate-400 hover:text-white border border-slate-700/60 hover:border-slate-600'
+                : 'bg-[#08102a] text-slate-300 hover:text-white border border-slate-700/60 hover:border-slate-500'
             }`}
           >
-            <MessageSquare className={`h-3.5 w-3.5 ${unreadOnlyFilter ? 'text-white' : 'text-rose-400'}`} />
-            <span>Unread Messages</span>
+            <MessageSquare className={`h-3.5 w-3.5 shrink-0 ${unreadOnlyFilter ? 'text-white' : 'text-rose-400'}`} />
+            <span className="truncate">Unread Messages ({unreadMerchantsCount})</span>
           </button>
-        </div>
-
-        {/* Search */}
-        <div className="relative w-full sm:w-72 shrink-0 min-w-0">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search company, email, name..."
-            className="w-full rounded-xl border border-slate-700/60 bg-[#060c24] pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-          />
         </div>
       </div>
 

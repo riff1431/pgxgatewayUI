@@ -129,9 +129,13 @@ async function adminRequest<T = unknown>(
 
 export interface AdminStats {
   totalMerchants: number
+  withoutLive?: number
   pendingReview: number
   approved: number
+  live?: number
+  draft?: number
   rejected: number
+  unreadMerchants?: number
 }
 
 export type BridgeProfileType =
