@@ -1173,7 +1173,8 @@ export default function UnderwritingDesk({
                             <span>Live Requested ⚡</span>
                           </span>
                         )}
-                        {app.cryptoPayment?.status === 'pending' && (
+                        {app.cryptoPayment?.status === 'pending' &&
+                          Boolean(app.cryptoPayment.txHash?.trim() || app.cryptoPayment.currency || app.cryptoPayment.submittedAt) && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-fuchsia-300 bg-fuchsia-500/20 border border-fuchsia-400/80 shadow-[0_0_10px_rgba(217,70,239,0.35)] animate-pulse">
                             <span>Crypto Pending 🪙</span>
                           </span>
@@ -1345,7 +1346,8 @@ export default function UnderwritingDesk({
                         <span>Live Requested ⚡</span>
                       </span>
                     )}
-                    {app.cryptoPayment?.status === 'pending' && (
+                    {app.cryptoPayment?.status === 'pending' &&
+                      Boolean(app.cryptoPayment.txHash?.trim() || app.cryptoPayment.currency || app.cryptoPayment.submittedAt) && (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold text-fuchsia-300 bg-fuchsia-500/20 border border-fuchsia-400/80 shadow-[0_0_10px_rgba(217,70,239,0.35)] animate-pulse">
                         <span>Crypto Pending 🪙</span>
                       </span>

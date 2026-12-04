@@ -574,7 +574,9 @@ export default function ApplicationReviewModal({
           )}
 
           {/* Crypto Payment Proof Submitted Alert Banner */}
-          {app.cryptoPayment && app.cryptoPayment.status === 'pending' && (
+          {app.cryptoPayment &&
+            app.cryptoPayment.status === 'pending' &&
+            Boolean(app.cryptoPayment.txHash?.trim() || app.cryptoPayment.currency || app.cryptoPayment.submittedAt) && (
             <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-fuchsia-950/70 via-purple-950/50 to-fuchsia-950/70 border border-fuchsia-400/60 shadow-[0_0_20px_rgba(217,70,239,0.3)] flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/50 flex items-center justify-center text-fuchsia-300 shadow-[0_0_12px_rgba(217,70,239,0.35)] shrink-0">
@@ -591,12 +593,18 @@ export default function ApplicationReviewModal({
                       </span>
                     )}
                     {(() => {
-                      const offerFeeParsed = (app.offer?.setupFee || offerSetupFee)
-                        ? parseFloat(String(app.offer?.setupFee || offerSetupFee).replace(/[^0-9.]/g, ''))
+                      const rawOfferSetup = app.offer?.setupFee || offerSetupFee
+                      const offerFeeParsed = rawOfferSetup
+                        ? /^(free|waived|none|\$?\s*0+(?:\.0+)?)$/i.test(String(rawOfferSetup).trim())
+                          ? 0
+                          : parseFloat(String(rawOfferSetup).replace(/[^0-9.]/g, ''))
                         : null
-                      const displayFee = (offerFeeParsed && !isNaN(offerFeeParsed) && offerFeeParsed > 0)
-                        ? offerFeeParsed
-                        : (app.cryptoPayment.amount && app.cryptoPayment.amount !== 450 ? app.cryptoPayment.amount : 999)
+                      const displayFee =
+                        offerFeeParsed !== null && !isNaN(offerFeeParsed) && offerFeeParsed >= 0
+                          ? offerFeeParsed
+                          : app.cryptoPayment.amount !== undefined && app.cryptoPayment.amount !== 450
+                            ? app.cryptoPayment.amount
+                            : 999
                       return (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-mono">
                           ${displayFee} USD
