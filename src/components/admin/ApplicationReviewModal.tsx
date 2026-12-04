@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Building2,
   Globe,
@@ -32,11 +32,12 @@ import {
   adminApi,
   type ApplicationItem,
   type BridgeProfileType,
+  type MerchantGatewayConfigs,
   type MerchantPayoutSourcesResponse,
   type PayoutSourcePool,
 } from '@/lib/adminApi'
 import type { KycDocumentItem } from './DocumentViewerModal'
-import MerchantGatewayConfigCard from './MerchantGatewayConfigCard'
+import MerchantGatewayConfigCard, { type MerchantGatewayConfigCardHandle } from './MerchantGatewayConfigCard'
 
 // Helper function to format timestamp in Eastern Time (ET / EST / EDT)
 function formatEasternTime(dateInput?: string | Date | null): string {
@@ -74,8 +75,12 @@ interface ApplicationReviewModalProps {
   onVerifyCryptoPayment?: (id: string, action: 'approve' | 'reject') => Promise<void>
   onOpenArxoCryptoModal?: (mode: 'golive' | 'monthly') => void
   isSuperAdmin?: boolean
-  onSubmitOffer: () => Promise<void>
+  onSubmitOffer: (opts?: { syncGatewayRules?: boolean }) => Promise<void>
   onRevokeOffer: () => Promise<void>
+  onGatewaySaved?: (data: {
+    assignedBridge: BridgeProfileType
+    gatewayConfigs?: MerchantGatewayConfigs
+  }) => void
   reviewLoading: boolean
   offerRate: string
   setOfferRate: (val: string) => void
@@ -110,6 +115,7 @@ export default function ApplicationReviewModal({
   isSuperAdmin = false,
   onSubmitOffer,
   onRevokeOffer,
+  onGatewaySaved,
   reviewLoading,
   offerRate,
   setOfferRate,
@@ -129,11 +135,43 @@ export default function ApplicationReviewModal({
   const [activeTab, setActiveTab] = useState<'dossier' | 'documents' | 'offer'>(initialTab)
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [approvalMode, setApprovalMode] = useState<'trial' | 'live'>('trial')
+  const gatewayConfigRef = useRef<MerchantGatewayConfigCardHandle>(null)
+  const [editedGatewayAppId, setEditedGatewayAppId] = useState<string | null>(null)
+  const gatewayRulesEditedInSession = Boolean(app?._id && editedGatewayAppId === app._id)
 
   // Bridge Routing & Risk Sharding Profile State
   const [selectedBridge, setSelectedBridge] = useState<BridgeProfileType>(
     app?.assignedBridge || 'marketplace'
   )
+
+  const flushGatewayEditsBeforeAction = async (): Promise<{ ok: boolean; savedOrEdited: boolean }> => {
+    if (!gatewayConfigRef.current) {
+      return { ok: true, savedOrEdited: gatewayRulesEditedInSession }
+    }
+    const res = await gatewayConfigRef.current.saveIfDirty()
+    if (!res.ok) {
+      setActiveTab('offer')
+      return { ok: false, savedOrEdited: gatewayRulesEditedInSession }
+    }
+    if (res.saved && app?._id) {
+      setEditedGatewayAppId(app._id)
+    }
+    return { ok: true, savedOrEdited: gatewayRulesEditedInSession || res.saved }
+  }
+
+  const handleSafeSubmitOffer = async () => {
+    const { ok, savedOrEdited } = await flushGatewayEditsBeforeAction()
+    if (!ok) return
+    await onSubmitOffer(savedOrEdited ? { syncGatewayRules: false } : undefined)
+  }
+
+  const handleSafeDecision = async (status: 'approved' | 'rejected', mode?: 'trial' | 'live') => {
+    if (status === 'approved') {
+      const { ok } = await flushGatewayEditsBeforeAction()
+      if (!ok) return
+    }
+    await onDecision(status, mode)
+  }
 
   const bridgeDisplayMap: Record<BridgeProfileType, { short: string; full: string }> = {
     marketplace: { short: 'PGX MarketPlace (#1)', full: 'PGX MarketPlace (Stripe #1)' },
@@ -1163,12 +1201,15 @@ export default function ApplicationReviewModal({
               {/* Multi-Gateway Routing & Per-Processor Rules (Platform Super Admin & Root Admin Only) */}
               {isSuperAdmin && app && (
                 <MerchantGatewayConfigCard
+                  ref={gatewayConfigRef}
                   key={app._id}
                   merchantId={app._id}
                   assignedBridge={selectedBridge}
                   gatewayConfigs={app.gatewayConfigs}
-                  onSaved={({ assignedBridge: nextPrimary }) => {
-                    setSelectedBridge(nextPrimary)
+                  onSaved={(savedData) => {
+                    setSelectedBridge(savedData.assignedBridge)
+                    setEditedGatewayAppId(app._id)
+                    onGatewaySaved?.(savedData)
                   }}
                 />
               )}
@@ -1357,7 +1398,7 @@ export default function ApplicationReviewModal({
                   <button
                     type="button"
                     disabled={reviewLoading}
-                    onClick={onSubmitOffer}
+                    onClick={() => void handleSafeSubmitOffer()}
                     className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 hover:brightness-110 text-white font-bold text-xs shadow-[0_0_16px_rgba(217,70,239,0.5)] transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap"
                   >
                     {reviewLoading ? (
@@ -1417,7 +1458,7 @@ export default function ApplicationReviewModal({
                 <button
                   type="button"
                   disabled={reviewLoading}
-                  onClick={onSubmitOffer}
+                  onClick={() => void handleSafeSubmitOffer()}
                   className="px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl sm:rounded-full bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 text-white font-bold text-xs shadow-[0_0_12px_rgba(217,70,239,0.45)] hover:shadow-[0_0_20px_rgba(217,70,239,0.75)] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 whitespace-nowrap min-h-[38px] sm:min-h-[40px]"
                   title="Send or update commercial processing offer"
                 >
@@ -1438,7 +1479,13 @@ export default function ApplicationReviewModal({
                   <button
                     type="button"
                     disabled={reviewLoading}
-                    onClick={() => onConvertToLive?.(app._id)}
+                    onClick={() => {
+                      void (async () => {
+                        const { ok } = await flushGatewayEditsBeforeAction()
+                        if (!ok) return
+                        await onConvertToLive?.(app._id)
+                      })()
+                    }}
                     className="px-2.5 py-1.5 sm:px-5 sm:py-2 rounded-xl sm:rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-500 text-slate-950 font-black text-xs shadow-[0_0_16px_rgba(16,185,129,0.6)] hover:shadow-[0_0_25px_rgba(16,185,129,0.85)] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1 whitespace-nowrap min-h-[38px] sm:min-h-[40px]"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5 stroke-[2.5]" />
@@ -1520,7 +1567,7 @@ export default function ApplicationReviewModal({
                 <button
                   type="button"
                   disabled={reviewLoading}
-                  onClick={onSubmitOffer}
+                  onClick={() => void handleSafeSubmitOffer()}
                   className="w-full sm:w-auto px-4 py-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 text-white font-bold text-xs shadow-[0_0_14px_rgba(217,70,239,0.5)] hover:shadow-[0_0_22px_rgba(217,70,239,0.75)] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap"
                 >
                   {reviewLoading ? (
@@ -1583,7 +1630,7 @@ export default function ApplicationReviewModal({
                   <button
                     type="button"
                     disabled={reviewLoading}
-                    onClick={onSubmitOffer}
+                    onClick={() => void handleSafeSubmitOffer()}
                     className="px-3 sm:px-4 py-2 rounded-xl sm:rounded-full bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 text-white font-bold text-xs shadow-[0_0_12px_rgba(217,70,239,0.45)] hover:shadow-[0_0_20px_rgba(217,70,239,0.75)] transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap"
                   >
                     {reviewLoading ? (
@@ -1604,7 +1651,7 @@ export default function ApplicationReviewModal({
                   <button
                     type="button"
                     disabled={reviewLoading}
-                    onClick={() => onDecision('approved', isSuperAdmin ? approvalMode : 'trial')}
+                    onClick={() => void handleSafeDecision('approved', isSuperAdmin ? approvalMode : 'trial')}
                     className={`px-3 sm:px-5 py-2 rounded-xl sm:rounded-full font-black text-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap ${
                       (!isSuperAdmin || approvalMode === 'trial')
                         ? 'bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 text-slate-950 shadow-[0_0_14px_rgba(0,240,255,0.6)] hover:shadow-[0_0_22px_rgba(0,240,255,0.85)]'

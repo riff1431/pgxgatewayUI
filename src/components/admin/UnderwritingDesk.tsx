@@ -452,7 +452,7 @@ export default function UnderwritingDesk({
   }
 
   // Submit Processing Offer to Merchant
-  const handleSubmitOffer = async () => {
+  const handleSubmitOffer = async (opts?: { syncGatewayRules?: boolean }) => {
     if (!selectedApp) return
     setReviewLoading(true)
     try {
@@ -466,6 +466,7 @@ export default function UnderwritingDesk({
           setupFee: offerSetupFee,
           monthlyFee: offerMonthlyFee,
           isAvailable: true,
+          ...(opts?.syncGatewayRules === false ? { syncGatewayRules: false } : {}),
         },
         reviewNotes ||
           (selectedApp.offer?.accepted
@@ -1527,6 +1528,28 @@ export default function UnderwritingDesk({
         isSuperAdmin={isSuperAdmin}
         onSubmitOffer={handleSubmitOffer}
         onRevokeOffer={handleRevokeOffer}
+        onGatewaySaved={(savedData) => {
+          setSelectedApp((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  assignedBridge: savedData.assignedBridge,
+                  gatewayConfigs: savedData.gatewayConfigs,
+                }
+              : prev
+          )
+          setApplications((prev) =>
+            prev.map((a) =>
+              selectedApp && a._id === selectedApp._id
+                ? {
+                    ...a,
+                    assignedBridge: savedData.assignedBridge,
+                    gatewayConfigs: savedData.gatewayConfigs,
+                  }
+                : a
+            )
+          )
+        }}
         reviewLoading={reviewLoading}
         offerRate={offerRate}
         setOfferRate={setOfferRate}

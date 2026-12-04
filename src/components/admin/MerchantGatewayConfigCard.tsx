@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { CheckCircle2, Loader2, Server } from 'lucide-react'
 import {
   adminApi,
@@ -155,6 +155,11 @@ function buildInitialDrafts(
   return out
 }
 
+export interface MerchantGatewayConfigCardHandle {
+  hasDirtyChanges: () => boolean
+  saveIfDirty: () => Promise<{ ok: boolean; saved: boolean }>
+}
+
 interface MerchantGatewayConfigCardProps {
   merchantId: string
   assignedBridge: BridgeProfileType
@@ -165,19 +170,28 @@ interface MerchantGatewayConfigCardProps {
   }) => void
 }
 
-export default function MerchantGatewayConfigCard({
-  merchantId,
-  assignedBridge,
-  gatewayConfigs,
-  onSaved,
-}: MerchantGatewayConfigCardProps) {
+const MerchantGatewayConfigCard = forwardRef<
+  MerchantGatewayConfigCardHandle,
+  MerchantGatewayConfigCardProps
+>(function MerchantGatewayConfigCard(
+  { merchantId, assignedBridge, gatewayConfigs, onSaved },
+  ref
+) {
   const [primaryBridge, setPrimaryBridge] = useState<BridgeProfileType>(assignedBridge)
   const [drafts, setDrafts] = useState<Record<ConfigKey, DraftRule>>(() =>
     buildInitialDrafts(assignedBridge, gatewayConfigs)
   )
+  const [isDirty, setIsDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isDirty) {
+      setPrimaryBridge(assignedBridge)
+      setDrafts(buildInitialDrafts(assignedBridge, gatewayConfigs))
+    }
+  }, [merchantId, assignedBridge, gatewayConfigs, isDirty])
 
   const enabledGateways = GATEWAYS.filter((g) => drafts[g.key].enabled)
 
@@ -195,14 +209,15 @@ export default function MerchantGatewayConfigCard({
       }
       return next
     })
+    setIsDirty(true)
     setErrorMsg(null)
     setStatusMsg(null)
   }
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     if (enabledGateways.length === 0) {
       setErrorMsg('Enable at least one payment gateway.')
-      return
+      return false
     }
 
     setSaving(true)
@@ -213,15 +228,30 @@ export default function MerchantGatewayConfigCard({
       const payloadConfigs: MerchantGatewayConfigs = {}
       for (const gw of GATEWAYS) {
         const d = drafts[gw.key]
+        const parsedFeeRate = d.feeRate !== '' ? Number(d.feeRate) : undefined
+        const parsedFixedDollars = d.fixedFeeDollars !== '' ? Number(d.fixedFeeDollars) : undefined
+        const parsedHoldDays = d.holdDays !== '' ? Number(d.holdDays) : undefined
+        const parsedReserveRate = d.reserveRate !== '' ? Number(d.reserveRate) : undefined
+        const parsedReserveDays = d.reserveDays !== '' ? Number(d.reserveDays) : undefined
+
         payloadConfigs[gw.key] = {
           enabled: d.enabled,
           label: d.label.trim() || undefined,
-          feeRate: d.feeRate !== '' ? Number(d.feeRate) : undefined,
+          feeRate: parsedFeeRate !== undefined && !isNaN(parsedFeeRate) ? parsedFeeRate : undefined,
           fixedFeeCents:
-            d.fixedFeeDollars !== '' ? Math.round(Math.max(0, Number(d.fixedFeeDollars)) * 100) : undefined,
-          holdDays: d.holdDays !== '' ? Math.round(Math.max(0, Number(d.holdDays))) : undefined,
-          reserveRate: d.reserveRate !== '' ? Number(d.reserveRate) : undefined,
-          reserveDays: d.reserveDays !== '' ? Math.round(Math.max(0, Number(d.reserveDays))) : undefined,
+            parsedFixedDollars !== undefined && !isNaN(parsedFixedDollars)
+              ? Math.round(Math.max(0, parsedFixedDollars) * 100)
+              : undefined,
+          holdDays:
+            parsedHoldDays !== undefined && !isNaN(parsedHoldDays)
+              ? Math.round(Math.max(0, parsedHoldDays))
+              : undefined,
+          reserveRate:
+            parsedReserveRate !== undefined && !isNaN(parsedReserveRate) ? parsedReserveRate : undefined,
+          reserveDays:
+            parsedReserveDays !== undefined && !isNaN(parsedReserveDays)
+              ? Math.round(Math.max(0, parsedReserveDays))
+              : undefined,
         }
       }
 
@@ -236,6 +266,8 @@ export default function MerchantGatewayConfigCard({
 
       if (res.success && res.data) {
         setPrimaryBridge(res.data.assignedBridge)
+        setDrafts(buildInitialDrafts(res.data.assignedBridge, res.data.gatewayConfigs))
+        setIsDirty(false)
         onSaved?.({
           assignedBridge: res.data.assignedBridge,
           gatewayConfigs: res.data.gatewayConfigs,
@@ -244,15 +276,27 @@ export default function MerchantGatewayConfigCard({
           `Saved (${enabledGateways.length} active ${enabledGateways.length > 1 ? 'gateways' : 'gateway'})`
         )
         window.setTimeout(() => setStatusMsg(null), 3500)
+        return true
       } else {
         setErrorMsg(res.message || 'Failed to update gateway rules.')
+        return false
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save gateway configuration.')
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    hasDirtyChanges: () => isDirty,
+    saveIfDirty: async () => {
+      if (!isDirty) return { ok: true, saved: false }
+      const ok = await handleSave()
+      return { ok, saved: ok }
+    },
+  }))
 
   return (
     <div className="p-3.5 sm:p-4 rounded-2xl bg-[#081232] border border-cyan-500/30 space-y-3 shadow-[0_0_15px_rgba(0,240,255,0.1)]">
@@ -322,7 +366,12 @@ export default function MerchantGatewayConfigCard({
                 {d.enabled && (
                   <button
                     type="button"
-                    onClick={() => setPrimaryBridge(gw.id)}
+                    onClick={() => {
+                      setPrimaryBridge(gw.id)
+                      setIsDirty(true)
+                      setErrorMsg(null)
+                      setStatusMsg(null)
+                    }}
                     className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border cursor-pointer transition-colors ${
                       isPrimary
                         ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/60'
@@ -335,83 +384,122 @@ export default function MerchantGatewayConfigCard({
               </div>
 
               {d.enabled && (
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Fee (%)</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="100"
-                      value={d.feeRate}
-                      onChange={(e) => updateField(gw.key, 'feeRate', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                    />
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-1">
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-400 block">Fee (%)</label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        value={d.feeRate}
+                        onChange={(e) => updateField(gw.key, 'feeRate', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-400 block">Flat Fee ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        max="100"
+                        value={d.fixedFeeDollars}
+                        onChange={(e) => updateField(gw.key, 'fixedFeeDollars', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-400 block">Hold Days</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        max="365"
+                        value={d.holdDays}
+                        onChange={(e) => updateField(gw.key, 'holdDays', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-400 block">Reserve (%)</label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        max="100"
+                        value={d.reserveRate}
+                        onChange={(e) => updateField(gw.key, 'reserveRate', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-slate-400 block">Res. Days</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        max="365"
+                        value={d.reserveDays}
+                        onChange={(e) => updateField(gw.key, 'reserveDays', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
+                    <div className="space-y-1 col-span-2 sm:col-span-1">
+                      <label className="text-[10px] text-slate-400 block">Buyer Label</label>
+                      <input
+                        type="text"
+                        placeholder={gw.defaultLabel}
+                        value={d.label}
+                        onChange={(e) => updateField(gw.key, 'label', e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Flat Fee ($)</label>
-                    <input
-                      type="number"
-                      step="0.05"
-                      min="0"
-                      max="100"
-                      value={d.fixedFeeDollars}
-                      onChange={(e) => updateField(gw.key, 'fixedFeeDollars', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Hold Days</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      max="365"
-                      value={d.holdDays}
-                      onChange={(e) => updateField(gw.key, 'holdDays', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Reserve (%)</label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0"
-                      max="100"
-                      value={d.reserveRate}
-                      onChange={(e) => updateField(gw.key, 'reserveRate', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-slate-400 block">Res. Days</label>
-                    <input
-                      type="number"
-                      step="1"
-                      min="0"
-                      max="365"
-                      value={d.reserveDays}
-                      onChange={(e) => updateField(gw.key, 'reserveDays', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-                  <div className="space-y-1 col-span-2 sm:col-span-1">
-                    <label className="text-[10px] text-slate-400 block">Buyer Label</label>
-                    <input
-                      type="text"
-                      placeholder={gw.defaultLabel}
-                      value={d.label}
-                      onChange={(e) => updateField(gw.key, 'label', e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-[#040817] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400"
-                    />
-                  </div>
-                </div>
+                  {(() => {
+                    const pct = Math.max(0, Number(d.feeRate) || 0)
+                    const flat = Math.max(0, Number(d.fixedFeeDollars) || 0)
+                    const feeOn100 = (100 * (pct / 100)) + flat
+                    const feeOn1 = Math.min(1, (1 * (pct / 100)) + flat)
+                    return (
+                      <div className="text-[10px] text-slate-400 font-mono flex flex-wrap items-center gap-x-3 gap-y-0.5 pt-0.5">
+                        <span>
+                          On $100: <strong className="text-cyan-300">${feeOn100.toFixed(2)}</strong> fee ({feeOn100.toFixed(1)}%)
+                        </span>
+                        <span>
+                          On $1 test: <strong className="text-amber-300">${feeOn1.toFixed(2)}</strong> fee ({(feeOn1 * 100).toFixed(0)}%)
+                        </span>
+                      </div>
+                    )
+                  })()}
+                </>
               )}
             </div>
           )
         })}
       </div>
+
+      <div className="pt-2 border-t border-cyan-500/15 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] text-slate-400">
+          {isDirty ? (
+            <span className="text-amber-300 font-semibold">Unsaved gateway edits — save or click Offer / Approve below to apply.</span>
+          ) : (
+            <span>Gateway rules are synced ({enabledGateways.length} active).</span>
+          )}
+        </span>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void handleSave()}
+          className="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+          <span>Save Gateway Rules</span>
+        </button>
+      </div>
     </div>
   )
-}
+})
+
+export default MerchantGatewayConfigCard

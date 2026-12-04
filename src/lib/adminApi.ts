@@ -680,6 +680,7 @@ export const adminApi = {
       setupFee?: string
       monthlyFee?: string
       isAvailable?: boolean
+      syncGatewayRules?: boolean
     },
     notes?: string
   ) => {
