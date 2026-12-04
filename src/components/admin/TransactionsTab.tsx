@@ -593,7 +593,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center gap-1.5 text-[11px]">
                             <span className="font-semibold text-slate-300">
-                              {txn.settlementHoldDays || 14}d Hold:
+                              {txn.settlementHoldDays ?? 14}d Hold:
                             </span>
                             <span className="text-cyan-400 font-mono">
                               {txn.settlementEligibleAt ? new Date(txn.settlementEligibleAt).toLocaleDateString() : 'Pending'}

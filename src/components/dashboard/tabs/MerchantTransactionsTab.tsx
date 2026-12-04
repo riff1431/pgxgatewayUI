@@ -31,9 +31,11 @@ interface TransactionItem {
   resellerFeeAmount?: number
   currency: string
   status: 'succeeded' | 'pending' | 'failed' | 'refunded'
+  settlementHoldDays?: number
   settlementStatus?: 'on_hold' | 'available' | 'paid_out'
   settlementEligibleAt?: string
   holdMaturesAt?: string
+  rollingReserveRate?: number
   rollingReserveStatus?: 'locked' | 'released'
   rollingReserveAmount?: number
   rollingReserveReleaseAt?: string
@@ -74,10 +76,17 @@ export default function MerchantTransactionsTab() {
   const { merchant } = useAuth()
   const { t } = useTranslation()
   const isArxo = merchant?.resellerId === 'ARXO' || merchant?.refId?.startsWith('ARXO-')
-  const tier = merchant?.tier || (merchant?.offer?.rate?.includes('15') || merchant?.offer?.setupFee?.includes('2500') ? 2 : 1)
-  const holdDays = isArxo ? (tier === 2 ? 45 : 14) : 14
-  const reserveRate = isArxo ? (tier === 2 ? 20 : 10) : 10
-  const reserveDays = isArxo ? (tier === 2 ? 90 : 60) : 60
+  const defaultTier = merchant?.tier || (merchant?.offer?.rate?.includes('15') || merchant?.offer?.setupFee?.includes('2500') ? 2 : 1)
+  const [resolvedTerms, setResolvedTerms] = useState<{
+    holdDays?: number
+    reserveRate?: number
+    reserveDays?: number
+    tier?: number
+  } | null>(null)
+  const tier = resolvedTerms?.tier ?? defaultTier
+  const holdDays = resolvedTerms?.holdDays ?? (isArxo ? (tier === 2 ? 45 : 14) : 14)
+  const reserveRate = resolvedTerms?.reserveRate ?? (isArxo ? (tier === 2 ? 20 : 10) : 10)
+  const reserveDays = resolvedTerms?.reserveDays ?? (isArxo ? (tier === 2 ? 90 : 60) : 60)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,6 +131,9 @@ export default function MerchantTransactionsTab() {
         setPayoutHistory(data.payoutHistory || [])
         if (data.metrics) {
           setMetrics(data.metrics)
+        }
+        if (data.terms) {
+          setResolvedTerms(data.terms)
         }
       } else {
         throw new Error(data.message || t('dashboard.transactionsTab.errRetrieve'))
@@ -505,7 +517,7 @@ export default function MerchantTransactionsTab() {
                                   </span>
                                 ) : (
                                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40">
-                                    {t('dashboard.transactionsTab.statusOnHold', { days: holdDays })}
+                                    {t('dashboard.transactionsTab.statusOnHold', { days: tr.settlementHoldDays ?? holdDays })}
                                   </span>
                                 )}
                                 {holdDate && (
@@ -521,7 +533,7 @@ export default function MerchantTransactionsTab() {
                                   <Lock className="w-2.5 h-2.5 text-cyan-400" />
                                   <span>
                                     {t('dashboard.transactionsTab.reserveAmount', {
-                                      rate: reserveRate,
+                                      rate: tr.rollingReserveRate ?? reserveRate,
                                       amount: tr.rollingReserveAmount.toFixed(2),
                                     })}
                                   </span>
