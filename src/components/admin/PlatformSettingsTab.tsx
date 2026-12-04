@@ -18,6 +18,8 @@ import {
   fetchPlatformSettings,
   mapWalletBridgeResponseToState,
   updatePlatformSettings,
+  type EcomBridgesSettingsMap,
+  type EcomBridgeStripeEntry,
   type UltimateSettingsResponse,
   type WalletBridgeSettingsResponse,
 } from '@/lib/setupApi'
@@ -89,6 +91,19 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [ultimateState, setUltimateState] = useState<UltimateSettingsResponse>(() =>
     createDefaultUltimateState()
   )
+  const emptyBridgeEntry = (): EcomBridgeStripeEntry => ({
+    testPublishableKey: '',
+    testSecretKey: '',
+    testWebhookSecret: '',
+    livePublishableKey: '',
+    liveSecretKey: '',
+    liveWebhookSecret: '',
+  })
+  const [ecomBridgesState, setEcomBridgesState] = useState<EcomBridgesSettingsMap>(() => ({
+    marketplace: emptyBridgeEntry(),
+    leads: emptyBridgeEntry(),
+    zenvora: emptyBridgeEntry(),
+  }))
 
   const loadSettings = useCallback(async () => {
     setLoading(true)
@@ -132,6 +147,13 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       setPaygateState(mapWalletBridgeResponseToState('paygate', data.paygate))
       setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
       setUltimateState(createDefaultUltimateState(data.ultimate))
+      if (data.ecomBridges) {
+        setEcomBridgesState({
+          marketplace: { ...emptyBridgeEntry(), ...data.ecomBridges.marketplace },
+          leads: { ...emptyBridgeEntry(), ...data.ecomBridges.leads },
+          zenvora: { ...emptyBridgeEntry(), ...data.ecomBridges.zenvora },
+        })
+      }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Error connecting to backend'
       onErrorToast?.('Failed to load platform settings', message)
@@ -179,6 +201,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         paygate: paygateState,
         card2crypto: card2cryptoState,
         ultimate: ultimateState,
+        ecomBridges: ecomBridgesState,
       })
       if (updated?.onePay) {
         setOnePayEnabled(Boolean(updated.onePay.enabled))
@@ -215,6 +238,13 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       }
       if (updated?.ultimate) {
         setUltimateState(createDefaultUltimateState(updated.ultimate))
+      }
+      if (updated?.ecomBridges) {
+        setEcomBridgesState({
+          marketplace: { ...emptyBridgeEntry(), ...updated.ecomBridges.marketplace },
+          leads: { ...emptyBridgeEntry(), ...updated.ecomBridges.leads },
+          zenvora: { ...emptyBridgeEntry(), ...updated.ecomBridges.zenvora },
+        })
       }
       onSuccessToast?.(
         'Platform Settings Updated',
@@ -919,6 +949,106 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
               <span>Show Smart Card Fallback (Gate #5)</span>
             </label>
           </div>
+        </div>
+      </div>
+
+      {/* Card 8: DB-Managed Stripe Keys for Bridge #1, #2 & #7 */}
+      <div className="rounded-3xl bg-[#060b20]/90 border border-cyan-500/30 p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(0,240,255,0.1)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
+          <div>
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-cyan-400" />
+              E-Commerce Bridge Stripe Keys (Database Stored)
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Stored in MongoDB and pulled automatically by Bridge #2 (pgxleads.shop) and Bridge #7 (zenvoradigital.shop) without editing container .env files.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {([
+            { key: 'marketplace', title: 'Bridge #1 · PGX MarketPlace', domain: 'pgxmarketplace.shop' },
+            { key: 'leads', title: 'Bridge #2 · PGX Leads', domain: 'pgxleads.shop' },
+            { key: 'zenvora', title: 'Bridge #7 · Zenvora Digital', domain: 'zenvoradigital.shop' },
+          ] as const).map((b) => {
+            const entry = ecomBridgesState[b.key]
+            const updateBridgeField = (field: keyof EcomBridgeStripeEntry, value: string) => {
+              setEcomBridgesState((prev) => ({
+                ...prev,
+                [b.key]: {
+                  ...prev[b.key],
+                  [field]: value,
+                },
+              }))
+            }
+            return (
+              <div key={b.key} className="p-4 rounded-2xl bg-[#040819] border border-cyan-500/25 space-y-3">
+                <div>
+                  <div className="text-xs font-bold text-white">{b.title}</div>
+                  <div className="text-[10px] font-mono text-cyan-400">{b.domain}</div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-400 block">Test Publishable Key</label>
+                  <input
+                    type="text"
+                    value={entry.testPublishableKey}
+                    onChange={(e) => updateBridgeField('testPublishableKey', e.target.value)}
+                    placeholder="pk_test_..."
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-400 block">
+                    Test Secret Key {entry.hasTestSecretKey && <span className="text-emerald-400">· Saved</span>}
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.testSecretKey}
+                    onChange={(e) => updateBridgeField('testSecretKey', e.target.value)}
+                    placeholder="sk_test_..."
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-400 block">
+                    Test Webhook Secret {entry.hasTestWebhookSecret && <span className="text-emerald-400">· Saved</span>}
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.testWebhookSecret}
+                    onChange={(e) => updateBridgeField('testWebhookSecret', e.target.value)}
+                    placeholder="whsec_..."
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div className="space-y-1 pt-1 border-t border-slate-800">
+                  <label className="text-[10px] font-semibold text-slate-400 block">
+                    Live Secret Key (Optional DB Override) {entry.hasLiveSecretKey && <span className="text-emerald-400">· Saved</span>}
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.liveSecretKey}
+                    onChange={(e) => updateBridgeField('liveSecretKey', e.target.value)}
+                    placeholder="sk_live_... (leave blank to keep bridge env)"
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-semibold text-slate-400 block">
+                    Live Webhook Secret (Optional) {entry.hasLiveWebhookSecret && <span className="text-emerald-400">· Saved</span>}
+                  </label>
+                  <input
+                    type="text"
+                    value={entry.liveWebhookSecret}
+                    onChange={(e) => updateBridgeField('liveWebhookSecret', e.target.value)}
+                    placeholder="whsec_... (leave blank to keep bridge env)"
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-cyan-400"
+                  />
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
     </form>

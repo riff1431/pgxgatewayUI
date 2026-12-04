@@ -273,6 +273,25 @@ export interface UpstreamWalletProviderItem {
   minimum_amount?: number
 }
 
+export interface EcomBridgeStripeEntry {
+  testPublishableKey: string
+  testSecretKey: string
+  testWebhookSecret: string
+  livePublishableKey: string
+  liveSecretKey: string
+  liveWebhookSecret: string
+  hasTestSecretKey?: boolean
+  hasTestWebhookSecret?: boolean
+  hasLiveSecretKey?: boolean
+  hasLiveWebhookSecret?: boolean
+}
+
+export interface EcomBridgesSettingsMap {
+  marketplace: EcomBridgeStripeEntry
+  leads: EcomBridgeStripeEntry
+  zenvora: EcomBridgeStripeEntry
+}
+
 export interface UpdatePlatformSettingsPayload {
   siteName?: string
   setupFeePriceUSD?: number
@@ -290,6 +309,7 @@ export interface UpdatePlatformSettingsPayload {
   paygate?: WalletBridgeSettingsPayload
   card2crypto?: WalletBridgeSettingsPayload
   ultimate?: UltimateSettingsPayload
+  ecomBridges?: Partial<Record<'marketplace' | 'leads' | 'zenvora', Partial<EcomBridgeStripeEntry>>>
   nowPayments?: NowPaymentsSettingsPayload
 }
 
@@ -312,6 +332,7 @@ export interface PlatformSettingsResponse {
   paygate?: WalletBridgeSettingsResponse
   card2crypto?: WalletBridgeSettingsResponse
   ultimate?: UltimateSettingsResponse
+  ecomBridges?: EcomBridgesSettingsMap
   nowPayments?: NowPaymentsSettingsResponse
 }
 
