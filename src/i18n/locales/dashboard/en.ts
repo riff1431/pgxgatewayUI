@@ -447,7 +447,7 @@ export const dashboardEn = {
     statusAll: 'All',
     statusSucceeded: 'Succeeded',
     statusPending: 'Pending',
-    statusFailed: 'Failed',
+    statusFailed: 'Declined / Failed',
     statusRefunded: 'Refunded',
     loading: 'Loading verified records...',
     noTxnTitle: 'No Transactions Found',

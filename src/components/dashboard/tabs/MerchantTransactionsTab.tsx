@@ -19,6 +19,7 @@ import {
 import { getStoredToken } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { classifyFailedTransaction } from '@/lib/transactionStatus'
 
 interface TransactionItem {
   _id: string
@@ -42,6 +43,11 @@ interface TransactionItem {
   reserveReleaseDate?: string
   customerEmail?: string
   customerName?: string
+  metadata?: {
+    failureReason?: string
+    declineCode?: string
+    [key: string]: unknown
+  }
   createdAt: string
 }
 
@@ -422,6 +428,7 @@ export default function MerchantTransactionsTab() {
                     const reserveDate = rawReserve
                       ? new Date(rawReserve).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
                       : null
+                    const failureInfo = tr.status === 'failed' ? classifyFailedTransaction(tr) : null
 
                     return (
                       <tr key={tr._id} className="hover:bg-cyan-500/5 transition-colors">
@@ -471,31 +478,46 @@ export default function MerchantTransactionsTab() {
 
                         {/* Status */}
                         <td className="p-3.5 whitespace-nowrap text-center">
-                          <span
-                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full border uppercase ${
-                              tr.status === 'succeeded'
-                                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span
+                              title={failureInfo?.reason || tr.status}
+                              className={`text-[10px] font-bold px-2.5 py-1 rounded-full border uppercase ${
+                                tr.status === 'succeeded'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                  : tr.status === 'pending'
+                                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                    : failureInfo?.kind === 'incomplete'
+                                      ? 'bg-orange-500/20 text-orange-300 border-orange-500/40'
+                                      : failureInfo?.kind === 'blocked'
+                                        ? 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/40'
+                                        : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                              }`}
+                            >
+                              {tr.status === 'succeeded'
+                                ? t('dashboard.transactionsTab.statusSucceeded')
                                 : tr.status === 'pending'
-                                ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                                : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                            }`}
-                          >
-                            {tr.status === 'succeeded'
-                              ? t('dashboard.transactionsTab.statusSucceeded')
-                              : tr.status === 'pending'
-                              ? t('dashboard.transactionsTab.statusPending')
-                              : tr.status === 'refunded'
-                              ? t('dashboard.transactionsTab.statusRefunded')
-                              : t('dashboard.transactionsTab.statusFailed')}
-                          </span>
+                                  ? t('dashboard.transactionsTab.statusPending')
+                                  : tr.status === 'refunded'
+                                    ? t('dashboard.transactionsTab.statusRefunded')
+                                    : failureInfo?.label || t('dashboard.transactionsTab.statusFailed')}
+                            </span>
+                            {failureInfo?.reason && (
+                              <span
+                                className="text-[10px] text-slate-400 max-w-[160px] truncate"
+                                title={failureInfo.reason}
+                              >
+                                {failureInfo.reason}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Hold & Reserve Schedule */}
                         <td className="p-3.5 whitespace-nowrap">
                           {tr.status === 'failed' ? (
                             <div className="space-y-1">
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-bold border border-rose-500/30">
-                                {t('dashboard.transactionsTab.noSettlementFailed')}
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-bold border border-rose-500/30 uppercase">
+                                {failureInfo ? `No Settlement (${failureInfo.label})` : t('dashboard.transactionsTab.noSettlementFailed')}
                               </span>
                             </div>
                           ) : tr.status === 'pending' ? (

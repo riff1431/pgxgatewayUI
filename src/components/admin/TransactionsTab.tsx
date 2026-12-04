@@ -24,6 +24,7 @@ import {
   type TransactionItem,
 } from '@/lib/adminApi'
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
+import { classifyFailedTransaction } from '@/lib/transactionStatus'
 
 interface TransactionsTabProps {
   onShowToast: (title: string, desc: string, type?: 'success' | 'error') => void
@@ -415,7 +416,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  {s}
+                  {s === 'failed' ? 'Declined / Failed' : s}
                 </button>
               ))}
             </div>
@@ -476,6 +477,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                   const isSucceeded = txn.status === 'succeeded'
                   const isPending = txn.status === 'pending'
                   const isFailed = txn.status === 'failed'
+                  const failureInfo = isFailed ? classifyFailedTransaction(txn) : null
 
                   return (
                     <tr key={txn._id} className="hover:bg-slate-800/30 transition-colors">
@@ -590,6 +592,11 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
 
                       {/* Hold & Reserve Schedule */}
                       <td className="px-4 py-3.5 whitespace-nowrap">
+                        {isFailed && failureInfo ? (
+                          <span className="text-[11px] text-slate-400">
+                            No settlement ({failureInfo.label})
+                          </span>
+                        ) : (
                         <div className="flex flex-col gap-1">
                           <div className="flex items-center gap-1.5 text-[11px]">
                             <span className="font-semibold text-slate-300">
@@ -614,24 +621,40 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                             </span>
                           </div>
                         </div>
+                        )}
                       </td>
 
                       {/* Status */}
                       <td className="px-4 py-3.5 whitespace-nowrap text-center">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            isSucceeded
-                              ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-400/80'
-                              : isPending
-                              ? 'bg-amber-500/10 text-amber-300 border border-amber-400/50'
-                              : 'bg-red-500/10 text-red-300 border border-red-400/50'
-                          }`}
-                        >
-                          {isSucceeded && <CheckCircle2 className="h-3 w-3" />}
-                          {isPending && <Clock className="h-3 w-3" />}
-                          {isFailed && <XCircle className="h-3 w-3" />}
-                          <span className="capitalize">{txn.status}</span>
-                        </span>
+                        <div className="inline-flex flex-col items-center gap-0.5">
+                          <span
+                            title={failureInfo?.reason || txn.status}
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                              isSucceeded
+                                ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-400/80'
+                                : isPending
+                                  ? 'bg-amber-500/10 text-amber-300 border border-amber-400/50'
+                                  : failureInfo?.kind === 'incomplete'
+                                    ? 'bg-orange-500/10 text-orange-300 border border-orange-400/50'
+                                    : failureInfo?.kind === 'blocked'
+                                      ? 'bg-fuchsia-500/10 text-fuchsia-300 border border-fuchsia-400/50'
+                                      : 'bg-red-500/10 text-red-300 border border-red-400/50'
+                            }`}
+                          >
+                            {isSucceeded && <CheckCircle2 className="h-3 w-3" />}
+                            {isPending && <Clock className="h-3 w-3" />}
+                            {isFailed && <XCircle className="h-3 w-3" />}
+                            <span className="capitalize">{failureInfo ? failureInfo.label : txn.status}</span>
+                          </span>
+                          {failureInfo?.reason && (
+                            <span
+                              className="text-[10px] text-slate-400 max-w-[170px] truncate"
+                              title={failureInfo.reason}
+                            >
+                              {failureInfo.reason}
+                            </span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   )
