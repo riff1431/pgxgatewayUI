@@ -10,6 +10,7 @@ import SetupPaymentModal from '@/components/dashboard/SetupPaymentModal'
 import MonthlyMaintenanceModal from '@/components/dashboard/MonthlyMaintenanceModal'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { resolveSetupFeeAmount } from '@/lib/setupFee'
 
 // Dedicated Tab Views
 import ApplicationTab from '@/components/dashboard/tabs/ApplicationTab'
@@ -66,6 +67,7 @@ export default function DashboardPage() {
   const tier = merchant?.tier || (merchant?.offer?.rate?.includes('15') || merchant?.offer?.setupFee?.includes('2500') ? 2 : 1)
   const defaultSetupFee = isArxo ? (tier === 2 ? '$2,500' : '$1,499') : '$999'
   const setupFeeNum = isArxo ? (tier === 2 ? 2500 : 1499) : 999
+  const resolvedSetupFee = resolveSetupFeeAmount(merchant?.offer?.setupFee, setupFeeNum)
   const setupFeeFormatted = merchant?.offer?.setupFee || defaultSetupFee
   const trialExpiresAt = merchant?.trial?.expiresAt ? new Date(merchant.trial.expiresAt) : null
   const isTrialTurnedOn = Boolean(
@@ -198,14 +200,25 @@ export default function DashboardPage() {
           </div>
           {!isArxo ? (
             merchant?.offer?.isAvailable ? (
-              <button
-                type="button"
-                onClick={() => setIsSetupModalOpen(true)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-cyan-500 text-white font-extrabold text-xs shadow-[0_0_16px_rgba(217,70,239,0.5)] hover:shadow-[0_0_24px_rgba(217,70,239,0.8)] hover:brightness-110 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
-                <span>{t('dashboard.layout.paySetupGoLiveBtn')}</span>
-              </button>
+              resolvedSetupFee === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => handleTabChange('integration')}
+                  className="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 font-bold text-xs shrink-0 flex items-center gap-1.5 cursor-pointer hover:bg-emerald-500/25 transition-colors"
+                >
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Setup Waived ($0) · Open Integration</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsSetupModalOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-600 to-cyan-500 text-white font-extrabold text-xs shadow-[0_0_16px_rgba(217,70,239,0.5)] hover:shadow-[0_0_24px_rgba(217,70,239,0.8)] hover:brightness-110 transition-all cursor-pointer shrink-0 flex items-center justify-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
+                  <span>{t('dashboard.layout.paySetupGoLiveBtn')}</span>
+                </button>
+              )
             ) : (
               <div className="px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 font-bold text-xs shrink-0 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-cyan-400" />
@@ -384,7 +397,7 @@ export default function DashboardPage() {
       <SetupPaymentModal
         isOpen={isSetupModalOpen}
         onClose={() => setIsSetupModalOpen(false)}
-        amount={merchant?.offer?.setupFee ? (parseFloat(String(merchant.offer.setupFee).replace(/[^0-9.]/g, '')) || setupFeeNum) : setupFeeNum}
+        amount={resolvedSetupFee}
         merchantRefId={merchant?.refId || ''}
         merchantLegalName={merchant?.legalName || merchant?.fullName || ''}
         merchantEmail={merchant?.businessEmail || ''}

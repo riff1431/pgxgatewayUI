@@ -33,6 +33,7 @@ import {
 import type { SetupStatusResponse, SetupMessageItem } from '@/lib/setupApi'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { isSetupAlreadyPaidOrWaived, resolveSetupFeeAmount } from '@/lib/setupFee'
 import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
 import { formatMessageDateTime } from '@/lib/messageStatus'
 
@@ -330,7 +331,14 @@ if data.get("success") and data.get("checkoutUrl"):
   }
 
   const normalizedStatus = setupData?.setupStatus || 'payment_pending'
-  const isPaid = !['payment_pending', 'pending_payment'].includes(normalizedStatus)
+  const resolvedOfferSetupFee = resolveSetupFeeAmount(merchant?.offer?.setupFee, 999)
+  const effectiveSetupFeeUSD =
+    setupData?.setupFeePriceUSD !== undefined && setupData?.setupFeePriceUSD !== null
+      ? setupData.setupFeePriceUSD
+      : resolvedOfferSetupFee
+  const isWaivedFreeSetup =
+    effectiveSetupFeeUSD === 0 && (Boolean(merchant?.offer?.accepted) || merchant?.accountMode === 'live')
+  const isPaid = isSetupAlreadyPaidOrWaived(normalizedStatus, isWaivedFreeSetup ? 0 : undefined)
 
   const getMilestoneIndex = (status: string) => {
     if (['payment_pending', 'pending_payment'].includes(status)) return 0
@@ -420,7 +428,7 @@ if data.get("success") and data.get("checkoutUrl"):
           <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" />
           <span>
             {t('dashboard.integrationTab.paymentSuccessNotice', {
-              amount: setupData?.setupFeeAmount || 450,
+              amount: setupData?.setupFeeAmount ?? 999,
             })}
           </span>
         </div>
@@ -1044,7 +1052,7 @@ PGX_MERCHANT_REF_ID=${merchantRef}`}</pre>
                       {t('dashboard.integrationTab.oneTimeFee')}
                     </span>
                     <span dir="ltr" className="text-3xl font-black text-white">
-                      ${setupData?.setupFeePriceUSD?.toFixed(2) || '450.00'}
+                      ${(setupData?.setupFeePriceUSD ?? 999).toFixed(2)}
                       <span className="text-xs font-normal text-slate-400 ms-1">USD</span>
                     </span>
                   </div>
@@ -1099,7 +1107,7 @@ PGX_MERCHANT_REF_ID=${merchantRef}`}</pre>
                       <>
                         <CreditCard className="w-4 h-4" />
                         {t('dashboard.integrationTab.payCardBtn', {
-                          amount: setupData?.setupFeePriceUSD?.toFixed(2) || '450.00',
+                          amount: (setupData?.setupFeePriceUSD ?? 999).toFixed(2),
                         })}
                       </>
                     )}
@@ -1115,7 +1123,7 @@ PGX_MERCHANT_REF_ID=${merchantRef}`}</pre>
 
                   <a
                     href={`https://wa.me/${(setupData?.supportWhatsapp && setupData.supportWhatsapp !== '+1 (800) 749-4283' ? setupData.supportWhatsapp : '+1 (437) 577-8785').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-                      `Hi, I want to pay the Setup & Integration Fee ($${(setupData?.setupFeePriceUSD || 450).toFixed(2)}) via Bitcoin (BTC). Merchant Ref: ${merchant?.refId || 'N/A'} (${merchant?.legalName || merchant?.fullName}). Please share your official BTC wallet address.`
+                      `Hi, I want to pay the Setup & Integration Fee ($${(setupData?.setupFeePriceUSD ?? 999).toFixed(2)}) via Bitcoin (BTC). Merchant Ref: ${merchant?.refId || 'N/A'} (${merchant?.legalName || merchant?.fullName}). Please share your official BTC wallet address.`
                     )}`}
                     target="_blank"
                     rel="noreferrer"

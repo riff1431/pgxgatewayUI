@@ -1359,6 +1359,18 @@ export default function ApplicationReviewModal({
                 />
               </div>
 
+              {/* Account Activation Clarity Callout */}
+              {app.accountMode !== 'live' && (
+                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-400/40 text-amber-200 text-[11px] flex items-start gap-2.5">
+                  <AlertCircle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+                  <div className="leading-relaxed">
+                    <strong className="text-white">Account Mode: {app.accountMode === 'trial' ? '24h Trial Sandbox' : 'Not Activated Yet'}</strong>
+                    {' — '}
+                    Sending an Offer only publishes terms to the merchant dashboard. To unlock Live API Docs &amp; live processing (especially with a <strong>$0</strong> setup fee), toggle <strong>Full Live</strong> below and click <strong>{app.applicationStatus === 'approved' ? 'Go Live' : 'Approve Live'}</strong>.
+                  </div>
+                </div>
+              )}
+
               {/* Dedicated Offer Action Controls inside Tab 3 */}
               <div className="p-3.5 rounded-2xl bg-[#081232] border border-fuchsia-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_20px_rgba(217,70,239,0.15)]">
                 <div className="text-xs text-slate-300 min-w-0">

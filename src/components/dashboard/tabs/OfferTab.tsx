@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { isSetupAlreadyPaidOrWaived, resolveSetupFeeAmount } from '@/lib/setupFee'
 import SetupPaymentModal from '../SetupPaymentModal'
 
 export default function OfferTab() {
@@ -28,6 +29,8 @@ export default function OfferTab() {
   const defaultMonthlyFee = isArxo ? '$499 / mo' : '$99 / mo'
   const defaultMonthlyFeeFull = isArxo ? '$499 / month' : '$99 / month'
   const setupFeeNum = isArxo ? (tier === 2 ? 2500 : 1499) : 999
+  const resolvedSetupFee = resolveSetupFeeAmount(offer?.setupFee, setupFeeNum)
+  const setupWaivedOrPaid = isSetupAlreadyPaidOrWaived(merchant?.setupStatus, resolvedSetupFee)
 
   const rateParts = offer?.rate ? offer.rate.split('+') : []
   const baseRate = rateParts[0]?.trim() || ''
@@ -37,7 +40,7 @@ export default function OfferTab() {
     setSubmitting(true)
     try {
       await acceptOffer()
-      if (!isArxo) {
+      if (!isArxo && !setupWaivedOrPaid) {
         setShowPaymentModal(true)
       }
     } finally {
@@ -324,14 +327,21 @@ export default function OfferTab() {
                   <span>{t('dashboard.offerTab.termsConfirmed')}</span>
                 </div>
                 {!isArxo ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowPaymentModal(true)}
-                    className="px-6 py-2.5 rounded-full text-xs font-bold bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 shadow-[0_0_20px_rgba(0,240,255,0.4)] flex items-center gap-2 cursor-pointer transition-all"
-                  >
-                    <CreditCard className="h-4 w-4" />
-                    <span>{t('dashboard.offerTab.paySetupBtn', { amount: offer.setupFee || defaultSetupFee })}</span>
-                  </button>
+                  setupWaivedOrPaid ? (
+                    <div className="px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.15)]">
+                      <ShieldCheck className="h-4 w-4 text-cyan-400" />
+                      <span>{resolvedSetupFee === 0 ? 'Setup Fee Waived ($0)' : 'Setup Fee Confirmed'}</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowPaymentModal(true)}
+                      className="px-6 py-2.5 rounded-full text-xs font-bold bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 shadow-[0_0_20px_rgba(0,240,255,0.4)] flex items-center gap-2 cursor-pointer transition-all"
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      <span>{t('dashboard.offerTab.paySetupBtn', { amount: offer.setupFee || defaultSetupFee })}</span>
+                    </button>
+                  )
                 ) : (
                   <div className="px-4 py-2 rounded-full bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.15)]">
                     <ShieldCheck className="h-4 w-4 text-cyan-400" />
@@ -363,16 +373,12 @@ export default function OfferTab() {
         </div>
       </div>
 
-      {/* Setup Payment & Payment Method Selector Modal (Only for direct clients, never Arxopay) */}
-      {!isArxo && (
+      {/* Setup Payment & Payment Method Selector Modal (Only for direct clients, never Arxopay or waived $0) */}
+      {!isArxo && !setupWaivedOrPaid && (
         <SetupPaymentModal
           isOpen={showPaymentModal}
           onClose={() => setShowPaymentModal(false)}
-          amount={
-            offer?.setupFee
-              ? parseFloat(String(offer.setupFee).replace(/[^0-9.]/g, '')) || setupFeeNum
-              : setupFeeNum
-          }
+          amount={resolvedSetupFee}
           merchantRefId={merchant?.refId}
           merchantLegalName={merchant?.legalName || merchant?.fullName}
           merchantEmail={merchant?.businessEmail}

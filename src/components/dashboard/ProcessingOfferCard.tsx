@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Tag, Check, ShieldCheck, X, Clock, Zap, CreditCard } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { isSetupAlreadyPaidOrWaived, resolveSetupFeeAmount } from '@/lib/setupFee'
 import SetupPaymentModal from './SetupPaymentModal'
 
 export default function ProcessingOfferCard({ className = '' }: { className?: string }) {
@@ -18,6 +19,8 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
   const defaultSetupFee = isArxo ? (tier === 2 ? '$2,500' : '$1,499') : '$999'
   const defaultMonthlyFee = isArxo ? '$499 / month' : '$99 / month'
   const setupFeeNum = isArxo ? (tier === 2 ? 2500 : 1499) : 999
+  const resolvedSetupFee = resolveSetupFeeAmount(offer?.setupFee, setupFeeNum)
+  const setupWaivedOrPaid = isSetupAlreadyPaidOrWaived(merchant?.setupStatus, resolvedSetupFee)
 
   // Split rate string (e.g. "2.1% + $0.20")
   const rateParts = offer?.rate ? offer.rate.split('+') : []
@@ -69,7 +72,7 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
     try {
       await acceptOffer()
       setShowModal(false)
-      if (!isArxo) {
+      if (!isArxo && !setupWaivedOrPaid) {
         setShowPaymentModal(true)
       }
     } finally {
@@ -276,17 +279,24 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
                     <span>{t('dashboard.offerCard.termsAcceptedActive')}</span>
                   </div>
                   {!isArxo ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowModal(false)
-                        setShowPaymentModal(true)
-                      }}
-                      className="w-full py-2.5 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs shadow-[0_0_20px_rgba(0,240,255,0.4)] flex items-center justify-center gap-2 cursor-pointer transition-all"
-                    >
-                      <CreditCard className="h-4 w-4" />
-                      <span>{t('dashboard.offerCard.paySetupBtn', { amount: offer.setupFee || defaultSetupFee })}</span>
-                    </button>
+                    setupWaivedOrPaid ? (
+                      <div className="w-full py-2.5 rounded-full bg-cyan-500/10 border border-cyan-400/50 text-cyan-300 font-bold text-xs flex items-center justify-center gap-2">
+                        <ShieldCheck className="h-4 w-4 text-cyan-400" />
+                        <span>{resolvedSetupFee === 0 ? 'Setup Fee Waived ($0)' : 'Setup Fee Confirmed'}</span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowModal(false)
+                          setShowPaymentModal(true)
+                        }}
+                        className="w-full py-2.5 rounded-full bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs shadow-[0_0_20px_rgba(0,240,255,0.4)] flex items-center justify-center gap-2 cursor-pointer transition-all"
+                      >
+                        <CreditCard className="h-4 w-4" />
+                        <span>{t('dashboard.offerCard.paySetupBtn', { amount: offer.setupFee || defaultSetupFee })}</span>
+                      </button>
+                    )
                   ) : (
                     <div className="w-full py-2.5 rounded-full bg-cyan-500/10 border border-cyan-400/50 text-cyan-300 font-bold text-xs flex items-center justify-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-cyan-400" />
@@ -310,16 +320,12 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
         </div>
       )}
 
-      {/* Setup Fee Payment & Method Selector Modal (Direct merchants only, never Arxopay) */}
-      {!isArxo && (
+      {/* Setup Fee Payment & Method Selector Modal (Direct merchants only, never Arxopay or waived $0) */}
+      {!isArxo && !setupWaivedOrPaid && (
         <SetupPaymentModal
           isOpen={showPaymentModal}
           onClose={() => setShowPaymentModal(false)}
-          amount={
-            offer?.setupFee
-              ? parseFloat(String(offer.setupFee).replace(/[^0-9.]/g, '')) || setupFeeNum
-              : setupFeeNum
-          }
+          amount={resolvedSetupFee}
           merchantRefId={merchant?.refId}
           merchantLegalName={merchant?.legalName || merchant?.fullName}
           merchantEmail={merchant?.businessEmail}
