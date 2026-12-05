@@ -15,6 +15,7 @@ import {
   Trash2,
   Activity,
   Repeat,
+  BellRing,
 } from 'lucide-react'
 import {
   createDefaultStripeRotatorState,
@@ -23,6 +24,7 @@ import {
   fetchPlatformSettings,
   fetchStripeRotatorHealth,
   mapWalletBridgeResponseToState,
+  sendTestStripeBridgeAlert,
   updatePlatformSettings,
   type BuiltInStripeBridgeId,
   type EcomBridgesSettingsMap,
@@ -105,6 +107,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
     createDefaultStripeRotatorState()
   )
   const [checkingRotatorHealth, setCheckingRotatorHealth] = useState(false)
+  const [sendingTestAlert, setSendingTestAlert] = useState(false)
   const [rotatorHealth, setRotatorHealth] = useState<StripeRotatorHealthResponse | null>(null)
   const [expandedCustomBridgeKeys, setExpandedCustomBridgeKeys] = useState<Record<number, boolean>>({})
   const emptyBridgeEntry = (): EcomBridgeStripeEntry => ({
@@ -221,6 +224,10 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         stripeRotator: {
           enabled: stripeRotatorState.enabled,
           failoverEnabled: stripeRotatorState.failoverEnabled,
+          alertsEnabled: stripeRotatorState.alertsEnabled,
+          healthMonitorEnabled: stripeRotatorState.healthMonitorEnabled,
+          alertEmail: stripeRotatorState.alertEmail,
+          alertCooldownMinutes: stripeRotatorState.alertCooldownMinutes,
           enabledBuiltInBridges: stripeRotatorState.enabledBuiltInBridges,
           builtInWeights: stripeRotatorState.builtInWeights,
           customBridges: stripeRotatorState.customBridges,
@@ -1029,6 +1036,21 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           }
         }
 
+        const handleSendTestAlert = async () => {
+          setSendingTestAlert(true)
+          try {
+            const res = await sendTestStripeBridgeAlert(stripeRotatorState.alertEmail)
+            onSuccessToast?.('Test Alert Sent', res.message || `Email delivered to ${res.to}`)
+          } catch (err: unknown) {
+            onErrorToast?.(
+              'Test Alert Failed',
+              err instanceof Error ? err.message : 'Could not send test alert email.'
+            )
+          } finally {
+            setSendingTestAlert(false)
+          }
+        }
+
         const addCustomStripeBridge = () => {
           const nextIndex = stripeRotatorState.customBridges.length + 4
           const newEntry: StripeRotatorCustomBridge = {
@@ -1153,6 +1175,97 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
                 />
                 <span>Auto-failover to next healthy Stripe on error</span>
               </label>
+            </div>
+
+            {/* Instant Outage & Stripe Ban Email Alerts */}
+            <div className="p-4 rounded-2xl bg-[#030614] border border-amber-500/25 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BellRing className="w-4 h-4 text-amber-400 shrink-0" />
+                  <div>
+                    <div className="text-xs font-bold text-white">
+                      Stripe Ban, Outage &amp; Failover Email Alerts
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Instantly emails you if any Stripe bridge (#1, #2, #7, #8, or custom) gets restricted, errors, or goes offline — plus a 5-minute background health monitor.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSendTestAlert()}
+                  disabled={sendingTestAlert}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/45 text-amber-200 hover:bg-amber-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0 self-start sm:self-auto"
+                >
+                  {sendingTestAlert ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="w-3.5 h-3.5" />
+                  )}
+                  <span>Send Test Alert</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                <div className="space-y-1 md:col-span-2">
+                  <label className="text-[10px] text-slate-400 block">
+                    Alert Recipient Email(s) <span className="text-slate-500">(comma-separated for multiple)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={stripeRotatorState.alertEmail}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({ ...prev, alertEmail: e.target.value }))
+                    }
+                    placeholder="Register@pgxgateway.com"
+                    className="w-full px-3 py-2 rounded-xl bg-[#060b20] border border-amber-500/30 text-white text-xs font-mono focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] text-slate-400 block">Anti-Spam Cooldown</label>
+                  <select
+                    value={stripeRotatorState.alertCooldownMinutes}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({
+                        ...prev,
+                        alertCooldownMinutes: Number(e.target.value) || 30,
+                      }))
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#060b20] border border-amber-500/30 text-white text-xs focus:outline-none focus:border-amber-400"
+                  >
+                    <option value={10}>10 minutes</option>
+                    <option value={15}>15 minutes</option>
+                    <option value={30}>30 minutes (Recommended)</option>
+                    <option value={60}>60 minutes</option>
+                    <option value={120}>2 hours</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+                <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={stripeRotatorState.alertsEnabled}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({ ...prev, alertsEnabled: e.target.checked }))
+                    }
+                    className="accent-amber-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Enable instant ban / error / recovery emails</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={stripeRotatorState.healthMonitorEnabled}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({ ...prev, healthMonitorEnabled: e.target.checked }))
+                    }
+                    className="accent-amber-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Proactive 5-minute background health monitor</span>
+                </label>
+              </div>
             </div>
 
             {/* Built-in Stripe Bridges Pool */}

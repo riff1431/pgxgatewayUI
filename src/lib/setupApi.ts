@@ -290,6 +290,10 @@ export interface StripeRotatorCustomBridge {
 export interface StripeRotatorSettingsPayload {
   enabled?: boolean
   failoverEnabled?: boolean
+  alertsEnabled?: boolean
+  healthMonitorEnabled?: boolean
+  alertEmail?: string
+  alertCooldownMinutes?: number
   enabledBuiltInBridges?: BuiltInStripeBridgeId[]
   builtInWeights?: Partial<Record<BuiltInStripeBridgeId, number>>
   customBridges?: StripeRotatorCustomBridge[]
@@ -298,6 +302,10 @@ export interface StripeRotatorSettingsPayload {
 export interface StripeRotatorSettingsResponse {
   enabled: boolean
   failoverEnabled: boolean
+  alertsEnabled: boolean
+  healthMonitorEnabled: boolean
+  alertEmail: string
+  alertCooldownMinutes: number
   enabledBuiltInBridges: BuiltInStripeBridgeId[]
   builtInWeights: Record<BuiltInStripeBridgeId, number>
   builtInStatus?: Record<
@@ -347,6 +355,10 @@ export function createDefaultStripeRotatorState(
   return {
     enabled: res?.enabled ?? true,
     failoverEnabled: res?.failoverEnabled ?? true,
+    alertsEnabled: res?.alertsEnabled ?? true,
+    healthMonitorEnabled: res?.healthMonitorEnabled ?? true,
+    alertEmail: res?.alertEmail?.trim() || 'Register@pgxgateway.com',
+    alertCooldownMinutes: res?.alertCooldownMinutes ?? 30,
     enabledBuiltInBridges: Array.isArray(res?.enabledBuiltInBridges)
       ? res.enabledBuiltInBridges
       : ['leads', 'zenvora'],
@@ -865,5 +877,22 @@ export async function fetchStripeRotatorHealth(): Promise<StripeRotatorHealthRes
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || 'Failed to check Stripe rotator pool health')
+  return json
+}
+
+export async function sendTestStripeBridgeAlert(
+  alertEmail?: string
+): Promise<{ success: boolean; to: string; message: string }> {
+  const token = localStorage.getItem('pgx_superadmin_auth_token')
+  const res = await fetch(`${API_BASE}/setup/admin/stripe-rotator/test-alert`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ alertEmail }),
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.message || 'Failed to send test alert email')
   return json
 }
