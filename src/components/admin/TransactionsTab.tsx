@@ -509,7 +509,24 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                           const bp = txn.bridgeProfile || 'marketplace'
                           let badge = 'Market #1'
                           let cls = 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
-                          if (bp === 'ultimate') {
+                          if (bp === 'rotator') {
+                            const subProc = String(
+                              txn.metadata?.settledProcessor || txn.metadata?.routedBridge || ''
+                            ).toLowerCase()
+                            const customLbl = String(
+                              txn.metadata?.settledProcessorLabel || txn.metadata?.routedBridgeLabel || ''
+                            ).trim()
+                            const procLabel =
+                              subProc === 'leads'
+                                ? 'Leads'
+                                : subProc === 'zenvora'
+                                  ? 'Zenvora'
+                                  : subProc === 'marketplace'
+                                    ? 'Market'
+                                    : customLbl || (subProc && subProc !== 'rotator' ? subProc : 'Pending')
+                            badge = `Rotate #8 → ${procLabel}`
+                            cls = 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35'
+                          } else if (bp === 'ultimate') {
                             const procLabel =
                               proc === '1pay'
                                 ? '1pay'

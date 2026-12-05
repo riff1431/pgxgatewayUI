@@ -7,7 +7,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -20,7 +20,7 @@ interface GatewayMeta {
   defaultHoldDays: number
   defaultReserveRate: number
   defaultReserveDays: number
-  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky' | 'fuchsia' | 'rose'
+  accent: 'cyan' | 'amber' | 'emerald' | 'purple' | 'sky' | 'fuchsia' | 'rose' | 'indigo'
 }
 
 const GATEWAYS: GatewayMeta[] = [
@@ -114,6 +114,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 10,
     defaultReserveDays: 60,
     accent: 'rose',
+  },
+  {
+    id: 'rotator',
+    key: 'rotator',
+    title: 'PGX Stripe Rotator (Bridge 8)',
+    tag: 'Rotating Stripes #8',
+    defaultLabel: 'Credit / Debit Card',
+    defaultFee: 12.0,
+    defaultFixedDollars: 0.3,
+    defaultHoldDays: 14,
+    defaultReserveRate: 10,
+    defaultReserveDays: 60,
+    accent: 'indigo',
   },
 ]
 
@@ -343,6 +356,7 @@ const MerchantGatewayConfigCard = forwardRef<
             sky: 'border-sky-400/60 bg-sky-500/10',
             fuchsia: 'border-fuchsia-400/60 bg-fuchsia-500/10',
             rose: 'border-rose-400/60 bg-rose-500/10',
+            indigo: 'border-indigo-400/60 bg-indigo-500/10',
             cyan: 'border-cyan-400/60 bg-cyan-500/10',
           }
           const borderCls = d.enabled ? accentBorderMap[gw.accent] : 'border-slate-800 bg-[#040817]'

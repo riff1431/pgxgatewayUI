@@ -11,15 +11,25 @@ import {
   Webhook,
   Coins,
   RefreshCw,
+  Plus,
+  Trash2,
+  Activity,
+  Repeat,
 } from 'lucide-react'
 import {
+  createDefaultStripeRotatorState,
   createDefaultUltimateState,
   createDefaultWalletBridgeState,
   fetchPlatformSettings,
+  fetchStripeRotatorHealth,
   mapWalletBridgeResponseToState,
   updatePlatformSettings,
+  type BuiltInStripeBridgeId,
   type EcomBridgesSettingsMap,
   type EcomBridgeStripeEntry,
+  type StripeRotatorCustomBridge,
+  type StripeRotatorHealthResponse,
+  type StripeRotatorSettingsResponse,
   type UltimateSettingsResponse,
   type WalletBridgeSettingsResponse,
 } from '@/lib/setupApi'
@@ -91,6 +101,12 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [ultimateState, setUltimateState] = useState<UltimateSettingsResponse>(() =>
     createDefaultUltimateState()
   )
+  const [stripeRotatorState, setStripeRotatorState] = useState<StripeRotatorSettingsResponse>(() =>
+    createDefaultStripeRotatorState()
+  )
+  const [checkingRotatorHealth, setCheckingRotatorHealth] = useState(false)
+  const [rotatorHealth, setRotatorHealth] = useState<StripeRotatorHealthResponse | null>(null)
+  const [expandedCustomBridgeKeys, setExpandedCustomBridgeKeys] = useState<Record<number, boolean>>({})
   const emptyBridgeEntry = (): EcomBridgeStripeEntry => ({
     testPublishableKey: '',
     testSecretKey: '',
@@ -147,6 +163,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       setPaygateState(mapWalletBridgeResponseToState('paygate', data.paygate))
       setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
       setUltimateState(createDefaultUltimateState(data.ultimate))
+      setStripeRotatorState(createDefaultStripeRotatorState(data.stripeRotator))
       if (data.ecomBridges) {
         setEcomBridgesState({
           marketplace: { ...emptyBridgeEntry(), ...data.ecomBridges.marketplace },
@@ -201,6 +218,13 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         paygate: paygateState,
         card2crypto: card2cryptoState,
         ultimate: ultimateState,
+        stripeRotator: {
+          enabled: stripeRotatorState.enabled,
+          failoverEnabled: stripeRotatorState.failoverEnabled,
+          enabledBuiltInBridges: stripeRotatorState.enabledBuiltInBridges,
+          builtInWeights: stripeRotatorState.builtInWeights,
+          customBridges: stripeRotatorState.customBridges,
+        },
         ecomBridges: ecomBridgesState,
       })
       if (updated?.onePay) {
@@ -238,6 +262,9 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       }
       if (updated?.ultimate) {
         setUltimateState(createDefaultUltimateState(updated.ultimate))
+      }
+      if (updated?.stripeRotator) {
+        setStripeRotatorState(createDefaultStripeRotatorState(updated.stripeRotator))
       }
       if (updated?.ecomBridges) {
         setEcomBridgesState({
@@ -952,7 +979,478 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         </div>
       </div>
 
-      {/* Card 8: DB-Managed Stripe Keys for Bridge #1, #2 & #7 */}
+      {/* Card 8: PGX Stripe Rotator (Bridge #8) */}
+      {(() => {
+        const builtInCatalog: Array<{
+          id: BuiltInStripeBridgeId
+          title: string
+          defaultDomain: string
+          tag: string
+        }> = [
+          { id: 'leads', title: 'Bridge #2 · PGX Leads', defaultDomain: 'pgxleads.shop', tag: 'Stripe #2' },
+          { id: 'zenvora', title: 'Bridge #7 · Zenvora Digital', defaultDomain: 'zenvoradigital.shop', tag: 'Stripe #3' },
+          { id: 'marketplace', title: 'Bridge #1 · PGX MarketPlace', defaultDomain: 'pgxmarketplace.shop', tag: 'Stripe #1' },
+        ]
+
+        const activePoolItems = [
+          ...builtInCatalog
+            .filter((b) => stripeRotatorState.enabledBuiltInBridges.includes(b.id))
+            .map((b) => ({
+              id: b.id,
+              label: b.id === 'leads' ? 'Leads #2' : b.id === 'zenvora' ? 'Zenvora #7' : 'Market #1',
+              weight: Math.max(1, Math.min(10, Number(stripeRotatorState.builtInWeights[b.id] || 1))),
+            })),
+          ...stripeRotatorState.customBridges
+            .filter((c) => c.enabled && c.name.trim() && c.url.trim())
+            .map((c) => ({
+              id: c.id || c.name,
+              label: c.name.trim(),
+              weight: Math.max(1, Math.min(10, Number(c.weight || 1))),
+            })),
+        ]
+        const totalPoolWeight = activePoolItems.reduce((sum, item) => sum + item.weight, 0)
+
+        const handleCheckPoolHealth = async () => {
+          setCheckingRotatorHealth(true)
+          try {
+            const res = await fetchStripeRotatorHealth()
+            setRotatorHealth(res)
+            onSuccessToast?.(
+              'Bridge #8 Pool Health Checked',
+              `${res.healthyCount}/${res.totalCount} active Stripe bridges are online and verified.`
+            )
+          } catch (err: unknown) {
+            onErrorToast?.(
+              'Pool Health Check Failed',
+              err instanceof Error ? err.message : 'Unable to reach rotator health endpoint.'
+            )
+          } finally {
+            setCheckingRotatorHealth(false)
+          }
+        }
+
+        const addCustomStripeBridge = () => {
+          const nextIndex = stripeRotatorState.customBridges.length + 4
+          const newEntry: StripeRotatorCustomBridge = {
+            id: `stripe_${nextIndex}`,
+            name: `Stripe Bridge #${nextIndex}`,
+            domain: '',
+            url: '',
+            secret: '',
+            enabled: true,
+            weight: 1,
+            testPublishableKey: '',
+            testSecretKey: '',
+            testWebhookSecret: '',
+            livePublishableKey: '',
+            liveSecretKey: '',
+            liveWebhookSecret: '',
+          }
+          setStripeRotatorState((prev) => ({
+            ...prev,
+            customBridges: [...prev.customBridges, newEntry],
+          }))
+        }
+
+        const updateCustomBridge = (idx: number, patch: Partial<StripeRotatorCustomBridge>) => {
+          setStripeRotatorState((prev) => ({
+            ...prev,
+            customBridges: prev.customBridges.map((item, i) => (i === idx ? { ...item, ...patch } : item)),
+          }))
+        }
+
+        const removeCustomBridge = (idx: number) => {
+          setStripeRotatorState((prev) => ({
+            ...prev,
+            customBridges: prev.customBridges.filter((_, i) => i !== idx),
+          }))
+        }
+
+        return (
+          <div className="p-6 md:p-8 rounded-3xl bg-[#070b22]/90 border border-indigo-400/40 shadow-[0_0_50px_-20px_rgba(99,102,241,0.32)] space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-indigo-500/20 pb-4">
+              <div className="space-y-1">
+                <h3 className="text-lg font-bold text-white flex items-center gap-2 flex-wrap">
+                  <Repeat className="w-5 h-5 text-indigo-400" />
+                  <span>PGX Stripe Rotator (Bridge #8 — Multi-Stripe Load Balancer)</span>
+                  <span
+                    className={`ml-1 text-[10px] font-mono px-2.5 py-0.5 rounded-full border ${
+                      stripeRotatorState.enabled
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                        : 'bg-slate-800 text-slate-400 border-slate-700'
+                    }`}
+                  >
+                    {stripeRotatorState.enabled ? 'ENABLED' : 'DISABLED'}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Automatically rotates checkouts across Bridge #2, Bridge #7, and any future Stripe bridges added below to split volume and protect accounts. Includes instant failover if a Stripe bridge errors.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCheckPoolHealth()}
+                  disabled={checkingRotatorHealth}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/25 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {checkingRotatorHealth ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Activity className="w-3.5 h-3.5" />
+                  )}
+                  <span>Check Pool Health</span>
+                </button>
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={stripeRotatorState.enabled}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({ ...prev, enabled: e.target.checked }))
+                    }
+                    className="accent-indigo-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Enable Bridge #8</span>
+                </label>
+              </div>
+            </div>
+
+            {/* Live Pool Split Summary & Failover Control */}
+            <div className="p-4 rounded-2xl bg-[#030614] border border-indigo-500/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-[11px] font-bold text-indigo-300 uppercase tracking-wider">
+                  Live Rotation Split ({activePoolItems.length} Active {activePoolItems.length === 1 ? 'Stripe' : 'Stripes'})
+                </div>
+                {activePoolItems.length === 0 ? (
+                  <div className="text-xs text-amber-300">
+                    No active Stripe bridges selected. Enable at least one Stripe bridge below.
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                    {activePoolItems.map((item) => {
+                      const pct = totalPoolWeight > 0 ? Math.round((item.weight / totalPoolWeight) * 1000) / 10 : 0
+                      return (
+                        <span
+                          key={item.id}
+                          className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/40 text-indigo-200 font-bold"
+                        >
+                          {item.label}: {pct}% ({item.weight}x)
+                        </span>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={stripeRotatorState.failoverEnabled}
+                  onChange={(e) =>
+                    setStripeRotatorState((prev) => ({ ...prev, failoverEnabled: e.target.checked }))
+                  }
+                  className="accent-indigo-400 w-4 h-4 cursor-pointer"
+                />
+                <span>Auto-failover to next healthy Stripe on error</span>
+              </label>
+            </div>
+
+            {/* Built-in Stripe Bridges Pool */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold text-white">Built-in Stripe Bridges</div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {builtInCatalog.map((b) => {
+                  const checked = stripeRotatorState.enabledBuiltInBridges.includes(b.id)
+                  const weight = stripeRotatorState.builtInWeights[b.id] ?? 1
+                  const envMeta = stripeRotatorState.builtInStatus?.[b.id]
+                  const healthItem = rotatorHealth?.bridges?.find((h) => h.id === b.id)
+
+                  return (
+                    <div
+                      key={b.id}
+                      className={`p-3.5 rounded-2xl border transition-colors space-y-2.5 ${
+                        checked
+                          ? 'bg-indigo-500/15 border-indigo-400/55 text-white'
+                          : 'bg-[#040819] border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <label className="flex items-start gap-2.5 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              setStripeRotatorState((prev) => {
+                                const exists = prev.enabledBuiltInBridges.includes(b.id)
+                                return {
+                                  ...prev,
+                                  enabledBuiltInBridges: exists
+                                    ? prev.enabledBuiltInBridges.filter((id) => id !== b.id)
+                                    : [...prev.enabledBuiltInBridges, b.id],
+                                }
+                              })
+                            }}
+                            className="accent-indigo-400 mt-0.5 cursor-pointer"
+                          />
+                          <div>
+                            <div className="text-xs font-bold text-white">{b.title}</div>
+                            <div className="text-[10px] font-mono text-indigo-300">
+                              {envMeta?.domain || b.defaultDomain}
+                            </div>
+                          </div>
+                        </label>
+                        <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 shrink-0">
+                          {b.tag}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-indigo-500/15">
+                        <span className="text-[10px] text-slate-400">
+                          {envMeta
+                            ? envMeta.configured && envMeta.enabledInEnv
+                              ? 'Env Ready'
+                              : 'Check Env Secret/URL'
+                            : 'Built-in'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-[10px] text-slate-400">Weight:</label>
+                          <select
+                            value={weight}
+                            onChange={(e) =>
+                              setStripeRotatorState((prev) => ({
+                                ...prev,
+                                builtInWeights: {
+                                  ...prev.builtInWeights,
+                                  [b.id]: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
+                                },
+                              }))
+                            }
+                            className="px-2 py-0.5 rounded-lg bg-[#060b20] border border-indigo-500/35 text-white text-[11px] font-mono focus:outline-none"
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
+                              <option key={w} value={w}>
+                                {w}x
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {healthItem && (
+                        <div
+                          className={`text-[10px] font-mono px-2 py-1 rounded-lg border ${
+                            healthItem.reachable && healthItem.authenticated
+                              ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                              : 'bg-red-500/10 border-red-500/35 text-red-300'
+                          }`}
+                        >
+                          {healthItem.message}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Dynamic Future Stripe Bridges Pool (Zero-Code Addition) */}
+            <div className="space-y-3 pt-2 border-t border-indigo-500/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-white">
+                    Additional Stripe Bridges (Join Rotation Anytime — Zero Code Deploy)
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    Add future Stripe bridge storefronts (e.g. Stripe #4, #5...) directly here. They immediately join Bridge #8 rotation, settlement webhooks, and pending reconciliation once saved.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addCustomStripeBridge}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Stripe Bridge</span>
+                </button>
+              </div>
+
+              {stripeRotatorState.customBridges.length === 0 ? (
+                <div className="p-4 rounded-2xl bg-[#030614] border border-dashed border-indigo-500/30 text-xs text-slate-400">
+                  No additional custom Stripe bridges added yet. Click <strong className="text-indigo-300">+ Add Stripe Bridge</strong> whenever you launch a new Stripe storefront to join the Bridge #8 rotation pool.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {stripeRotatorState.customBridges.map((cb, idx) => {
+                    const healthItem = rotatorHealth?.bridges?.find((h) => h.id === cb.id)
+                    const showOptionalKeys = Boolean(expandedCustomBridgeKeys[idx])
+                    return (
+                      <div
+                        key={`custom-bridge-${idx}`}
+                        className={`p-4 rounded-2xl border space-y-3 ${
+                          cb.enabled
+                            ? 'bg-[#040819] border-indigo-400/45'
+                            : 'bg-[#030614] border-slate-800 opacity-80'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={cb.enabled}
+                              onChange={(e) => updateCustomBridge(idx, { enabled: e.target.checked })}
+                              className="accent-indigo-400 w-4 h-4 cursor-pointer"
+                            />
+                            <span>{cb.name || `Custom Stripe #${idx + 4}`}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-400/35 text-indigo-300">
+                              {cb.id || 'slug'}
+                            </span>
+                          </label>
+
+                          <div className="flex items-center gap-2">
+                            <label className="text-[10px] text-slate-400">Weight:</label>
+                            <select
+                              value={cb.weight || 1}
+                              onChange={(e) =>
+                                updateCustomBridge(idx, {
+                                  weight: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
+                                })
+                              }
+                              className="px-2 py-1 rounded-lg bg-[#060b20] border border-indigo-500/35 text-white text-[11px] font-mono focus:outline-none"
+                            >
+                              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((w) => (
+                                <option key={w} value={w}>
+                                  {w}x
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => removeCustomBridge(idx)}
+                              className="p-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 hover:bg-red-500/20 cursor-pointer"
+                              title="Remove bridge from rotation"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-400 block">Display Name</label>
+                            <input
+                              type="text"
+                              value={cb.name}
+                              onChange={(e) => updateCustomBridge(idx, { name: e.target.value })}
+                              placeholder="e.g. Apex Digital (Stripe #4)"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-xs focus:outline-none focus:border-indigo-400"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-400 block">Bridge ID (Slug)</label>
+                            <input
+                              type="text"
+                              value={cb.id}
+                              onChange={(e) =>
+                                updateCustomBridge(idx, {
+                                  id: e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''),
+                                })
+                              }
+                              placeholder="e.g. stripe_4"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-400"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-400 block">Bridge Base URL</label>
+                            <input
+                              type="url"
+                              value={cb.url}
+                              onChange={(e) => updateCustomBridge(idx, { url: e.target.value })}
+                              placeholder="https://newbridge.shop"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-400"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] text-slate-400 block">
+                              Shared Bridge Secret{' '}
+                              {cb.hasSecret && <span className="text-emerald-400">· Saved</span>}
+                            </label>
+                            <input
+                              type="text"
+                              value={cb.secret}
+                              onChange={(e) => updateCustomBridge(idx, { secret: e.target.value })}
+                              placeholder="x-gateway-bridge-secret"
+                              className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-indigo-400"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCustomBridgeKeys((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                            }
+                            className="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 cursor-pointer"
+                          >
+                            {showOptionalKeys
+                              ? 'Hide Optional DB Stripe Key Overrides'
+                              : '+ Optional DB Stripe Key Overrides (leave blank to use bridge container env)'}
+                          </button>
+
+                          {healthItem && (
+                            <span
+                              className={`text-[10px] font-mono px-2 py-0.5 rounded-lg border ${
+                                healthItem.reachable && healthItem.authenticated
+                                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+                                  : 'bg-red-500/10 border-red-500/35 text-red-300'
+                              }`}
+                            >
+                              {healthItem.message}
+                            </span>
+                          )}
+                        </div>
+
+                        {showOptionalKeys && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+                            <div className="space-y-1">
+                              <label className="text-[10px] text-slate-400 block">
+                                Live Secret Key (Optional){' '}
+                                {cb.hasLiveSecretKey && <span className="text-emerald-400">· Saved</span>}
+                              </label>
+                              <input
+                                type="text"
+                                value={cb.liveSecretKey || ''}
+                                onChange={(e) => updateCustomBridge(idx, { liveSecretKey: e.target.value })}
+                                placeholder="sk_live_..."
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-indigo-400"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-[10px] text-slate-400 block">
+                                Test Secret Key (Optional){' '}
+                                {cb.hasTestSecretKey && <span className="text-emerald-400">· Saved</span>}
+                              </label>
+                              <input
+                                type="text"
+                                value={cb.testSecretKey || ''}
+                                onChange={(e) => updateCustomBridge(idx, { testSecretKey: e.target.value })}
+                                placeholder="sk_test_..."
+                                className="w-full px-2.5 py-1.5 rounded-lg bg-[#060b20] border border-slate-700 text-white text-[11px] font-mono focus:outline-none focus:border-indigo-400"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* Card 9: DB-Managed Stripe Keys for Bridge #1, #2 & #7 */}
       <div className="rounded-3xl bg-[#060b20]/90 border border-cyan-500/30 p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(0,240,255,0.1)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-cyan-500/20">
           <div>

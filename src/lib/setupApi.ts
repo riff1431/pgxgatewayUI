@@ -264,6 +264,103 @@ export function createDefaultUltimateState(
   }
 }
 
+export type BuiltInStripeBridgeId = 'marketplace' | 'leads' | 'zenvora'
+
+export interface StripeRotatorCustomBridge {
+  id: string
+  name: string
+  domain: string
+  url: string
+  secret: string
+  hasSecret?: boolean
+  enabled: boolean
+  weight: number
+  testPublishableKey?: string
+  testSecretKey?: string
+  testWebhookSecret?: string
+  livePublishableKey?: string
+  liveSecretKey?: string
+  liveWebhookSecret?: string
+  hasTestSecretKey?: boolean
+  hasTestWebhookSecret?: boolean
+  hasLiveSecretKey?: boolean
+  hasLiveWebhookSecret?: boolean
+}
+
+export interface StripeRotatorSettingsPayload {
+  enabled?: boolean
+  failoverEnabled?: boolean
+  enabledBuiltInBridges?: BuiltInStripeBridgeId[]
+  builtInWeights?: Partial<Record<BuiltInStripeBridgeId, number>>
+  customBridges?: StripeRotatorCustomBridge[]
+}
+
+export interface StripeRotatorSettingsResponse {
+  enabled: boolean
+  failoverEnabled: boolean
+  enabledBuiltInBridges: BuiltInStripeBridgeId[]
+  builtInWeights: Record<BuiltInStripeBridgeId, number>
+  builtInStatus?: Record<
+    BuiltInStripeBridgeId,
+    {
+      configured: boolean
+      enabledInEnv: boolean
+      domain: string
+      name: string
+      shortLabel: string
+    }
+  >
+  customBridges: StripeRotatorCustomBridge[]
+  activePoolSummary?: Array<{
+    id: string
+    label: string
+    domain: string
+    weight: number
+    sharePercent: number
+    isCustom: boolean
+  }>
+}
+
+export interface StripeRotatorHealthResponse {
+  success: boolean
+  enabled: boolean
+  failoverEnabled: boolean
+  healthyCount: number
+  totalCount: number
+  bridges: Array<{
+    id: string
+    label: string
+    domain: string
+    isCustom: boolean
+    weight: number
+    reachable: boolean
+    authenticated: boolean
+    statusCode?: number
+    latencyMs: number
+    message: string
+  }>
+}
+
+export function createDefaultStripeRotatorState(
+  res?: StripeRotatorSettingsResponse
+): StripeRotatorSettingsResponse {
+  return {
+    enabled: res?.enabled ?? true,
+    failoverEnabled: res?.failoverEnabled ?? true,
+    enabledBuiltInBridges: Array.isArray(res?.enabledBuiltInBridges)
+      ? res.enabledBuiltInBridges
+      : ['leads', 'zenvora'],
+    builtInWeights: {
+      marketplace: res?.builtInWeights?.marketplace ?? 1,
+      leads: res?.builtInWeights?.leads ?? 1,
+      zenvora: res?.builtInWeights?.zenvora ?? 1,
+    },
+    builtInStatus: res?.builtInStatus,
+    customBridges: Array.isArray(res?.customBridges) ? res.customBridges : [],
+    activePoolSummary: res?.activePoolSummary,
+  }
+}
+
 export interface UpstreamWalletProviderItem {
   id: string
   provider_name: string
@@ -309,6 +406,7 @@ export interface UpdatePlatformSettingsPayload {
   paygate?: WalletBridgeSettingsPayload
   card2crypto?: WalletBridgeSettingsPayload
   ultimate?: UltimateSettingsPayload
+  stripeRotator?: StripeRotatorSettingsPayload
   ecomBridges?: Partial<Record<'marketplace' | 'leads' | 'zenvora', Partial<EcomBridgeStripeEntry>>>
   nowPayments?: NowPaymentsSettingsPayload
 }
@@ -332,6 +430,7 @@ export interface PlatformSettingsResponse {
   paygate?: WalletBridgeSettingsResponse
   card2crypto?: WalletBridgeSettingsResponse
   ultimate?: UltimateSettingsResponse
+  stripeRotator?: StripeRotatorSettingsResponse
   ecomBridges?: EcomBridgesSettingsMap
   nowPayments?: NowPaymentsSettingsResponse
 }
@@ -753,5 +852,18 @@ export async function fetchWalletBridgeProviders(
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || 'Failed to fetch upstream providers')
+  return json
+}
+
+export async function fetchStripeRotatorHealth(): Promise<StripeRotatorHealthResponse> {
+  const token = localStorage.getItem('pgx_superadmin_auth_token')
+  const res = await fetch(`${API_BASE}/setup/admin/stripe-rotator/health`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+  })
+  const json = await res.json()
+  if (!res.ok) throw new Error(json.message || 'Failed to check Stripe rotator pool health')
   return json
 }

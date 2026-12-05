@@ -181,6 +181,7 @@ export default function ApplicationReviewModal({
     card2crypto: { short: 'Card2Crypto (#5)', full: 'Card2Crypto (#5)' },
     ultimate: { short: 'PGX Ultimate (#6)', full: 'PGX Ultimate Combined (1pay + PayGate + C2C #6)' },
     zenvora: { short: 'Zenvora Digital (#7)', full: 'Zenvora Digital (Stripe #3)' },
+    rotator: { short: 'Stripe Rotator (#8)', full: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes)' },
   }
 
   useEffect(() => {
@@ -905,9 +906,11 @@ export default function ApplicationReviewModal({
                                   ? 'text-fuchsia-400'
                                   : selectedBridge === 'zenvora'
                                     ? 'text-rose-400'
-                                    : selectedBridge === 'leads'
-                                      ? 'text-amber-400'
-                                      : 'text-cyan-300'
+                                    : selectedBridge === 'rotator'
+                                      ? 'text-indigo-400'
+                                      : selectedBridge === 'leads'
+                                        ? 'text-amber-400'
+                                        : 'text-cyan-300'
                         }`}
                       >
                         {(bridgeDisplayMap[selectedBridge] || bridgeDisplayMap.marketplace).short}
