@@ -81,6 +81,7 @@ interface ApplicationReviewModalProps {
     assignedBridge: BridgeProfileType
     gatewayConfigs?: MerchantGatewayConfigs
   }) => void
+  onVisibilitySaved?: (hideOfferAndLedger: boolean) => void
   reviewLoading: boolean
   offerRate: string
   setOfferRate: (val: string) => void
@@ -116,6 +117,7 @@ export default function ApplicationReviewModal({
   onSubmitOffer,
   onRevokeOffer,
   onGatewaySaved,
+  onVisibilitySaved,
   reviewLoading,
   offerRate,
   setOfferRate,
@@ -143,6 +145,25 @@ export default function ApplicationReviewModal({
   const [selectedBridge, setSelectedBridge] = useState<BridgeProfileType>(
     app?.assignedBridge || 'marketplace'
   )
+  const [visibilityOverride, setVisibilityOverride] = useState<{ id: string; value: boolean } | null>(null)
+  const [visibilitySaving, setVisibilitySaving] = useState(false)
+  const hideOfferAndLedger =
+    app?._id && visibilityOverride?.id === app._id
+      ? visibilityOverride.value
+      : Boolean(app?.hideOfferAndLedger)
+
+  const handleToggleVisibility = async () => {
+    if (!app?._id || visibilitySaving) return
+    const nextVal = !hideOfferAndLedger
+    setVisibilitySaving(true)
+    try {
+      await adminApi.updateMerchantVisibility(app._id, nextVal)
+      setVisibilityOverride({ id: app._id, value: nextVal })
+      onVisibilitySaved?.(nextVal)
+    } finally {
+      setVisibilitySaving(false)
+    }
+  }
 
   const flushGatewayEditsBeforeAction = async (): Promise<{ ok: boolean; savedOrEdited: boolean }> => {
     if (!gatewayConfigRef.current) {
@@ -1206,6 +1227,38 @@ export default function ApplicationReviewModal({
                       Merchant dashboard currently displays: <em>"Please check back every 24hrs to see if offer is available and accept to proceed"</em> with blank rate fields.
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* Restricted Merchant View Toggle (Hide Offer, Fees & Ledger from Merchant User) */}
+              {app && (
+                <div className="p-3.5 rounded-2xl bg-[#08102b] border border-amber-500/35 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+                      <span>Restricted User View (Hide Offer & Ledger)</span>
+                      {hideOfferAndLedger && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Hides offer rates, fees, invoices, and owed/ledger balances from the merchant dashboard while keeping only transaction statuses visible. Admins still see everything.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleVisibility}
+                    disabled={visibilitySaving}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 border flex items-center gap-1.5 disabled:opacity-50 ${
+                      hideOfferAndLedger
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200 hover:bg-amber-500/30'
+                        : 'bg-[#04081c] border-slate-700 text-slate-300 hover:border-cyan-400/50 hover:text-white'
+                    }`}
+                  >
+                    {visibilitySaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>{hideOfferAndLedger ? 'Hidden (Turn Off)' : 'Visible (Hide Now)'}</span>
+                  </button>
                 </div>
               )}
 

@@ -16,6 +16,7 @@ export interface ApiMerchant {
   whatsapp?: string
   telegram?: string
   avatarUrl?: string
+  hideOfferAndLedger?: boolean
   legalName?: string
   industry?: string
   website?: string

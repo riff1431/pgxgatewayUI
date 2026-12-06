@@ -238,6 +238,7 @@ export interface ApplicationItem {
   applicationStatus: 'draft' | 'under_review' | 'approved' | 'rejected'
   accountMode?: 'trial' | 'live' | 'suspended'
   assignedBridge?: BridgeProfileType
+  hideOfferAndLedger?: boolean
   gatewayConfigs?: MerchantGatewayConfigs
   trial?: {
     isActive: boolean
@@ -583,6 +584,7 @@ export const adminApi = {
       approveMode?: 'trial' | 'live'
       trialHours?: number
       assignedBridge?: BridgeProfileType
+  hideOfferAndLedger?: boolean
   gatewayConfigs?: MerchantGatewayConfigs
       offer?: {
         rate?: string
@@ -617,6 +619,17 @@ export const adminApi = {
     }>(`/admin/applications/${id}/bridge`, {
       method: 'PATCH',
       body: JSON.stringify(bodyPayload),
+    })
+  },
+
+  updateMerchantVisibility: async (id: string, hideOfferAndLedger: boolean) => {
+    return adminRequest<{
+      _id: string
+      refId?: string
+      hideOfferAndLedger: boolean
+    }>(`/admin/applications/${id}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ hideOfferAndLedger }),
     })
   },
 

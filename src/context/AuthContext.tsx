@@ -212,16 +212,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initSocketConnection(token)
 
-    const unsubApp = subscribeToApplicationUpdate((data: { applicationStatus: string; currentStep: number; offer?: unknown; avatarUrl?: string }) => {
+    const unsubApp = subscribeToApplicationUpdate((data: { applicationStatus: string; currentStep: number; offer?: unknown; avatarUrl?: string; hideOfferAndLedger?: boolean }) => {
       console.log('[WebSocket Event] Application updated:', data)
       setApplicationStatus(data.applicationStatus)
       if (data.currentStep) setCurrentStep(data.currentStep)
       if (data.offer) {
         setOffer(data.offer as OfferData)
       }
-      if (data.avatarUrl !== undefined) {
-        setMerchant((prev) => (prev ? { ...prev, avatarUrl: data.avatarUrl } : null))
-      }
+      setMerchant((prev) => {
+        if (!prev) return null
+        return {
+          ...prev,
+          ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+          ...(data.hideOfferAndLedger !== undefined ? { hideOfferAndLedger: data.hideOfferAndLedger } : {}),
+          ...(data.offer ? { offer: data.offer as OfferData } : {}),
+        }
+      })
       playMessageSound('urgent')
       addToast(
         'Application Status Updated',

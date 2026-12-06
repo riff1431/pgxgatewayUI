@@ -100,6 +100,8 @@ export default function MerchantTransactionsTab() {
   const [payoutHistory, setPayoutHistory] = useState<PayoutRecord[]>([])
   const [activeView, setActiveView] = useState<'transactions' | 'deposits'>('transactions')
   const [copiedPayoutId, setCopiedPayoutId] = useState<string | null>(null)
+  const [apiHideLedger, setApiHideLedger] = useState(false)
+  const hideLedger = Boolean(merchant?.hideOfferAndLedger || apiHideLedger)
   const [metrics, setMetrics] = useState<TransactionMetrics>({
     totalGross: 0,
     totalNet: 0,
@@ -133,6 +135,9 @@ export default function MerchantTransactionsTab() {
 
       const data = await res.json()
       if (data.success) {
+        if (typeof data.hideOfferAndLedger === 'boolean') {
+          setApiHideLedger(data.hideOfferAndLedger)
+        }
         setTransactions(data.data || [])
         setPayoutHistory(data.payoutHistory || [])
         if (data.metrics) {
@@ -217,7 +222,9 @@ export default function MerchantTransactionsTab() {
         </div>
       )}
 
-      {/* 5 Metric Summary Cards */}
+      {/* 5 Metric Summary Cards (Hidden when ledger is restricted) */}
+      {!hideLedger && (
+      <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 w-full min-w-0">
         {/* Metric 1: Total Gross Sales */}
         <div className="p-4 sm:p-5 rounded-2xl bg-[#060b20]/90 border border-cyan-500/30 space-y-1">
@@ -309,6 +316,8 @@ export default function MerchantTransactionsTab() {
           Tier {tier}: {holdDays}d Hold &bull; {reserveRate}% Reserve ({reserveDays}d)
         </div>
       </div>
+      </>
+      )}
 
       {/* Main Ledger Section with View Switcher */}
       <div className="rounded-3xl bg-[#060b20]/90 border border-cyan-500/30 p-4 sm:p-6 space-y-5 w-full min-w-0">
@@ -328,18 +337,20 @@ export default function MerchantTransactionsTab() {
               <CreditCard className="w-3.5 h-3.5" />
               <span>{t('dashboard.transactionsTab.viewTransactions', { count: filteredTransactions.length })}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('deposits')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeView === 'deposits'
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.25)]'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Landmark className="w-3.5 h-3.5" />
-              <span>{t('dashboard.transactionsTab.viewDeposits', { count: payoutHistory.length })}</span>
-            </button>
+            {!hideLedger && (
+              <button
+                type="button"
+                onClick={() => setActiveView('deposits')}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                  activeView === 'deposits'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-[0_0_15px_rgba(0,240,255,0.25)]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                <span>{t('dashboard.transactionsTab.viewDeposits', { count: payoutHistory.length })}</span>
+              </button>
+            )}
           </div>
 
           {/* Search Input & Status Filter (Only in Transactions View) */}
@@ -413,9 +424,13 @@ export default function MerchantTransactionsTab() {
                     <th className="p-3.5 whitespace-nowrap">{t('dashboard.transactionsTab.colTxnOrder')}</th>
                     <th className="p-3.5 whitespace-nowrap">{t('dashboard.transactionsTab.colCustomer')}</th>
                     <th className="p-3.5 whitespace-nowrap text-end">{t('dashboard.transactionsTab.colGross')}</th>
-                    <th className="p-3.5 whitespace-nowrap text-end">{t('dashboard.transactionsTab.colNet')}</th>
+                    {!hideLedger && (
+                      <th className="p-3.5 whitespace-nowrap text-end">{t('dashboard.transactionsTab.colNet')}</th>
+                    )}
                     <th className="p-3.5 whitespace-nowrap text-center">{t('dashboard.transactionsTab.colStatus')}</th>
-                    <th className="p-3.5 whitespace-nowrap">{t('dashboard.transactionsTab.colHoldSchedule')}</th>
+                    {!hideLedger && (
+                      <th className="p-3.5 whitespace-nowrap">{t('dashboard.transactionsTab.colHoldSchedule')}</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-cyan-500/10">
@@ -465,16 +480,18 @@ export default function MerchantTransactionsTab() {
                         </td>
 
                         {/* Merchant Net */}
-                        <td className="p-3.5 whitespace-nowrap text-end" dir="ltr">
-                          <div className="font-bold text-emerald-400 text-sm">
-                            ${tr.merchantNetAmount?.toFixed(2)}
-                          </div>
-                          {(tr.resellerFeeAmount !== undefined || tr.platformFeeAmount !== undefined) && (
-                            <div className="text-[10px] text-slate-500">
-                              Fee: -${(tr.resellerFeeAmount || tr.platformFeeAmount || 0).toFixed(2)}
+                        {!hideLedger && (
+                          <td className="p-3.5 whitespace-nowrap text-end" dir="ltr">
+                            <div className="font-bold text-emerald-400 text-sm">
+                              ${tr.merchantNetAmount?.toFixed(2)}
                             </div>
-                          )}
-                        </td>
+                            {(tr.resellerFeeAmount !== undefined || tr.platformFeeAmount !== undefined) && (
+                              <div className="text-[10px] text-slate-500">
+                                Fee: -${(tr.resellerFeeAmount || tr.platformFeeAmount || 0).toFixed(2)}
+                              </div>
+                            )}
+                          </td>
+                        )}
 
                         {/* Status */}
                         <td className="p-3.5 whitespace-nowrap text-center">
@@ -513,7 +530,8 @@ export default function MerchantTransactionsTab() {
                         </td>
 
                         {/* Hold & Reserve Schedule */}
-                        <td className="p-3.5 whitespace-nowrap">
+                        {!hideLedger && (
+                          <td className="p-3.5 whitespace-nowrap">
                           {tr.status === 'failed' ? (
                             <div className="space-y-1">
                               <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-bold border border-rose-500/30 uppercase">
@@ -565,6 +583,7 @@ export default function MerchantTransactionsTab() {
                             </div>
                           )}
                         </td>
+                        )}
                       </tr>
                     )
                   })}

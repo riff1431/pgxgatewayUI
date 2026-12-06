@@ -1446,6 +1446,11 @@ export default function UnderwritingDesk({
                       ) : (
                         <span className="text-[10px] text-slate-400">No Offer Sent</span>
                       )}
+                      {app.hideOfferAndLedger && (
+                        <span className="ms-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/50">
+                          Hidden View
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1536,6 +1541,14 @@ export default function UnderwritingDesk({
         isSuperAdmin={isSuperAdmin}
         onSubmitOffer={handleSubmitOffer}
         onRevokeOffer={handleRevokeOffer}
+        onVisibilitySaved={(hideOfferAndLedger) => {
+          setSelectedApp((prev) => (prev ? { ...prev, hideOfferAndLedger } : prev))
+          setApplications((prev) =>
+            prev.map((a) =>
+              selectedApp && a._id === selectedApp._id ? { ...a, hideOfferAndLedger } : a
+            )
+          )
+        }}
         onGatewaySaved={(savedData) => {
           setSelectedApp((prev) =>
             prev

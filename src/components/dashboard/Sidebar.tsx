@@ -35,6 +35,8 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
 
   const currentTab = controlledTab !== undefined ? controlledTab : internalTab
 
+  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger)
+
   const navItems = [
     { id: 'dashboard', label: t('dashboard.sidebar.dashboard'), icon: Home },
     { id: 'transactions', label: t('dashboard.sidebar.transactions'), icon: CreditCard },
@@ -46,7 +48,7 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
     { id: 'messages', label: t('dashboard.sidebar.messages'), icon: MessageSquare, badge: unreadCount },
     { id: 'offer', label: t('dashboard.sidebar.offer'), icon: Tag, isOfferNew: hasNewOffer },
     { id: 'settings', label: t('dashboard.sidebar.settings'), icon: Settings },
-  ]
+  ].filter((item) => !(hideOfferAndLedger && (item.id === 'offer' || item.id === 'invoices')))
 
   const activeItem = navItems.find((i) => i.id === currentTab) || navItems[0]
   const ActiveIcon = activeItem.icon

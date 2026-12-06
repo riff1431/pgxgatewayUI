@@ -32,8 +32,12 @@ export default function DashboardPage() {
     ? merchant.fullName.split(' ')[0]
     : t('dashboard.layout.defaultMerchantName')
 
+  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger)
+
   // Derive active tab from searchParams (default: 'dashboard')
-  const validTabs = ['dashboard', 'transactions', 'payment-links', 'integration', 'invoices', 'application', 'documents', 'messages', 'offer', 'settings']
+  const validTabs = hideOfferAndLedger
+    ? ['dashboard', 'transactions', 'payment-links', 'integration', 'application', 'documents', 'messages', 'settings']
+    : ['dashboard', 'transactions', 'payment-links', 'integration', 'invoices', 'application', 'documents', 'messages', 'offer', 'settings']
   const tabParam = searchParams.get('tab') || 'dashboard'
   const activeTab = validTabs.includes(tabParam) ? tabParam : 'dashboard'
 
@@ -141,7 +145,7 @@ export default function DashboardPage() {
       )}
 
       {/* 30-Day Monthly Maintenance Payment Due Alert Banner */}
-      {isMonthlyDue && (
+      {!hideOfferAndLedger && isMonthlyDue && (
         <div className="w-full mb-5 rounded-2xl bg-gradient-to-r from-cyan-950/95 via-[#071330]/95 to-purple-950/95 border-[1.5px] border-cyan-400 shadow-[0_0_30px_rgba(0,240,255,0.4)] p-3.5 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in backdrop-blur-xl">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/60 flex items-center justify-center text-cyan-300 shrink-0">
@@ -199,7 +203,12 @@ export default function DashboardPage() {
             </div>
           </div>
           {!isArxo ? (
-            merchant?.offer?.isAvailable ? (
+            hideOfferAndLedger ? (
+              <div className="px-4 py-2 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 font-bold text-xs shrink-0 flex items-center gap-1.5">
+                <Clock className="w-4 h-4 text-cyan-400" />
+                <span>Sandbox Testing Active</span>
+              </div>
+            ) : merchant?.offer?.isAvailable ? (
               resolvedSetupFee === 0 ? (
                 <button
                   type="button"
@@ -250,7 +259,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          {!isArxo ? (
+          {!isArxo && !hideOfferAndLedger ? (
             <button
               type="button"
               onClick={() => setIsSetupModalOpen(true)}
@@ -258,7 +267,7 @@ export default function DashboardPage() {
             >
               {t('dashboard.layout.activateLiveBtn', { amount: setupFeeFormatted })}
             </button>
-          ) : (
+          ) : !isArxo && hideOfferAndLedger ? null : (
             <div className="px-4 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold text-xs shrink-0 flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-amber-400" />
               <span>{t('dashboard.layout.awaitingPartnerBadge')}</span>
@@ -344,9 +353,9 @@ export default function DashboardPage() {
               </div>
 
               {/* Row 1: Status & Processing Offer Cards */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className={`grid grid-cols-1 ${hideOfferAndLedger ? '' : 'lg:grid-cols-2'} gap-6`}>
                 <ApplicationStatusCard />
-                <ProcessingOfferCard />
+                {!hideOfferAndLedger && <ProcessingOfferCard />}
               </div>
 
               {/* Row 2: 4 Quick Action Cards */}
