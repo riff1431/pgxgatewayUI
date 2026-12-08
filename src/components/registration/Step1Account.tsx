@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { api } from '@/lib/api'
 
@@ -46,6 +47,7 @@ export default function Step1Account({ onNext, onBack }: Step1AccountProps) {
   const resetEmailParam = searchParams.get('email') || ''
 
   const { register, login, updateProfile, logout, merchant, isAuthenticated } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
 
   const isSignInMode = isSignInRoute
@@ -258,6 +260,7 @@ export default function Step1Account({ onNext, onBack }: Step1AccountProps) {
         return
       }
 
+      const urlReseller = searchParams.get('reseller') || searchParams.get('ref') || undefined
       await register({
         fullName: formData.fullName.trim(),
         businessEmail: formData.businessEmail.trim(),
@@ -265,6 +268,7 @@ export default function Step1Account({ onNext, onBack }: Step1AccountProps) {
         whatsapp: formData.whatsapp.trim(),
         telegram: formData.telegram.trim(),
         password: formData.password,
+        resellerId: urlReseller || branding.resellerId || undefined,
       })
       await onNext()
     } catch (err: unknown) {

@@ -65,6 +65,7 @@ interface AuthContextType {
     whatsapp?: string
     telegram?: string
     password: string
+    resellerId?: string
   }) => Promise<void>
   login: (payload: { businessEmail: string; password: string }) => Promise<void>
   logout: () => void
@@ -368,6 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     whatsapp?: string
     telegram?: string
     password: string
+    resellerId?: string
   }) => {
     setIsLoading(true)
     try {

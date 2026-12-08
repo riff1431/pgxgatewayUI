@@ -364,9 +364,12 @@ export interface ApplicationItem {
 }
 
 export interface SystemConfigData {
+  isWhiteLabelDomain?: boolean
+  resellerId?: string
   siteName: string
   logoUrl?: string
   faviconUrl?: string
+  primaryColor?: string
   supportEmail?: string
   supportPhone?: string
   supportTelegram?: string
@@ -376,6 +379,29 @@ export interface SystemConfigData {
     customCheckoutEnabled: boolean
     checkoutApiBase: string
   }
+}
+
+export interface LeadItem {
+  _id: string
+  merchantId: string
+  merchantRefId: string
+  resellerId: string
+  name: string
+  email: string
+  phone?: string
+  consentMarketing: boolean
+  consentTextVersion: string
+  consentedAt?: string
+  source: string
+  transactionIds: string[]
+  lastTransactionAt: string
+  createdAt: string
+}
+
+export interface AdminLeadsResponse {
+  total: number
+  consentedCount: number
+  leads: LeadItem[]
 }
 
 export interface MerchantMessageItem {
@@ -582,6 +608,26 @@ export interface ResellerTenant {
     basePlatformFee: number
     merchantFeeRate: number
   }
+  domains?: string[]
+  branding?: {
+    siteName?: string
+    logoUrl?: string
+    faviconUrl?: string
+    primaryColor?: string
+    supportEmail?: string
+    supportPhone?: string
+    supportWhatsapp?: string
+    supportTelegram?: string
+  }
+  pricing?: {
+    wholesalePct?: number
+    wholesaleFixedCents?: number
+    setupFee?: number
+    monthlyFee?: number
+    holdDays?: number
+    reserveRate?: number
+    reserveDays?: number
+  }
   totalVolumeProcessed: number
   totalPlatformFeesEarned: number
   totalResellerProfit: number
@@ -595,6 +641,9 @@ export interface CreateResellerPayload {
   password: string
   merchantFeeRate: number
   payoutTerms?: string
+  domains?: string[] | string
+  branding?: ResellerTenant['branding']
+  pricing?: ResellerTenant['pricing']
 }
 
 export interface SuperAdminAnalytics {
@@ -887,7 +936,9 @@ export const adminApi = {
 
   getPublicConfig: async () => {
     try {
-      const res = await fetch(`${API_BASE}/admin/config/public`)
+      const host = typeof window !== 'undefined' ? window.location.hostname : ''
+      const qs = host ? `?host=${encodeURIComponent(host)}` : ''
+      const res = await fetch(`${API_BASE}/public/branding${qs}`)
       const json = await res.json()
       return json?.data as SystemConfigData | undefined
     } catch {
@@ -1028,6 +1079,29 @@ export const adminApi = {
         body: JSON.stringify(payload),
       }
     )
+  },
+
+  updateResellerTenantConfig: async (
+    resellerId: string,
+    payload: {
+      domains?: string[] | string
+      branding?: ResellerTenant['branding']
+      pricing?: ResellerTenant['pricing']
+    }
+  ) => {
+    return adminRequest<ResellerTenant>(`/admin/super-resellers/${resellerId}/config`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  getAdminLeads: async (params?: { resellerId?: string; consentedOnly?: boolean; search?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
+    if (params?.consentedOnly) query.set('consentedOnly', 'true')
+    if (params?.search) query.set('search', params.search)
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    return adminRequest<AdminLeadsResponse>(`/admin/leads${qs}`, { method: 'GET' })
   },
 
   reassignMerchantReseller: async (merchantId: string, targetResellerId: string) => {

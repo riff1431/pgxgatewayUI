@@ -127,6 +127,10 @@ export const checkoutApi = {
     currency?: string
     orderId?: string
     customerEmail?: string
+    customerName?: string
+    customerPhone?: string
+    marketingConsent?: boolean
+    consentTextVersion?: string
     productName?: string
     successUrl?: string
     cancelUrl?: string
@@ -174,7 +178,13 @@ export const checkoutApi = {
 
   createPaymentLinkCheckout: async (
     slug: string,
-    payload: { customerEmail?: string; bridge?: BridgeProfileType } = {}
+    payload: {
+      customerEmail?: string
+      customerName?: string
+      customerPhone?: string
+      marketingConsent?: boolean
+      bridge?: BridgeProfileType
+    } = {}
   ): Promise<CheckoutSessionResult> => {
     const res = await fetch(`${API_BASE}/payment-links/public/${encodeURIComponent(slug.trim())}/checkout`, {
       method: 'POST',

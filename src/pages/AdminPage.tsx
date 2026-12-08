@@ -23,6 +23,7 @@ import {
   type ApplicationItem,
 } from '@/lib/adminApi'
 import Logo from '@/components/brand/Logo'
+import { useBranding } from '@/context/BrandingContext'
 import ResellerAffiliateTab from '@/components/admin/ResellerAffiliateTab'
 import ResellerSidebar, { type ResellerSectionId } from '@/components/admin/ResellerSidebar'
 import TransactionsTab from '@/components/admin/TransactionsTab'
@@ -30,6 +31,7 @@ import UnderwritingDesk from '@/components/admin/UnderwritingDesk'
 import ReviewsModerationTab from '@/components/admin/ReviewsModerationTab'
 
 export default function AdminPage() {
+  const { branding } = useBranding()
   const [token, setToken] = useState<string | null>(() => getStoredAdminToken())
   const [loading, setLoading] = useState(false)
   const [stats, setStats] = useState<AdminStats>({
@@ -60,7 +62,7 @@ export default function AdminPage() {
     getStoredAdminUser()?.role === 'super_admin' ||
     adminUser?.resellerId === 'admin_root' ||
     getStoredAdminUser()?.resellerId === 'admin_root'
-  const resellerId = adminUser?.resellerId || 'admin_root'
+  const resellerId = adminUser?.resellerId || branding.resellerId || 'admin_root'
   const referralLink = typeof window !== 'undefined'
     ? `${window.location.origin}/register?reseller=${resellerId}`
     : `https://pgxgateway.com/register?reseller=${resellerId}`
@@ -73,7 +75,7 @@ export default function AdminPage() {
   }
 
   // Login Form State
-  const [loginEmail, setLoginEmail] = useState('admin@pgxgateway.com')
+  const [loginEmail, setLoginEmail] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loginLoading, setLoginLoading] = useState(false)
@@ -204,7 +206,9 @@ export default function AdminPage() {
               <ShieldCheck className="h-8 w-8 drop-shadow-[0_0_10px_rgba(0,240,255,0.8)]" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-white tracking-tight">Partner Underwriting Desk</h1>
+              <h1 className="text-2xl font-black text-white tracking-tight">
+                {branding.isWhiteLabelDomain ? `${branding.siteName} Reseller Desk` : 'Partner Underwriting Desk'}
+              </h1>
               <p className="text-xs text-slate-400 mt-1">Sign in with your admin credentials to access your merchant portfolio.</p>
             </div>
           </div>
@@ -224,7 +228,7 @@ export default function AdminPage() {
                 required
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@pgxgateway.com"
+                placeholder={branding.supportEmail || 'admin@yourdomain.com'}
                 className="w-full rounded-xl border border-cyan-500/40 bg-[#060c24] px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
               />
             </div>

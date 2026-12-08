@@ -26,6 +26,7 @@ import {
   Calculator,
   Coins,
   Menu,
+  Globe,
 } from 'lucide-react'
 import {
   adminApi,
@@ -41,6 +42,7 @@ import Logo from '@/components/brand/Logo'
 import SuperAdminAnalyticsBar from '@/components/admin/SuperAdminAnalyticsBar'
 import TransactionsTab from '@/components/admin/TransactionsTab'
 import PaymentDueTab from '@/components/admin/PaymentDueTab'
+import LeadsTab from '@/components/admin/LeadsTab'
 import SuperAdminIntegrationDesk from '@/components/admin/SuperAdminIntegrationDesk'
 import PlatformSettingsTab from '@/components/admin/PlatformSettingsTab'
 import SuperAdminSidebar, { type SuperAdminTabId } from '@/components/admin/SuperAdminSidebar'
@@ -83,6 +85,17 @@ export default function SuperAdminPage() {
   const [formPassword, setFormPassword] = useState('')
   const [formFeeRate, setFormFeeRate] = useState(12.0)
   const [formPayoutTerms, setFormPayoutTerms] = useState('Weekly Wire / Crypto Transfer')
+  const [formDomains, setFormDomains] = useState('')
+  const [formBrandName, setFormBrandName] = useState('')
+  const [formBrandLogo, setFormBrandLogo] = useState('')
+  const [formPrimaryColor, setFormPrimaryColor] = useState('#00f0ff')
+  const [formWholesalePct, setFormWholesalePct] = useState(9.0)
+  const [formFixedCents, setFormFixedCents] = useState(0)
+  const [formSetupFee, setFormSetupFee] = useState(1499)
+  const [formMonthlyFee, setFormMonthlyFee] = useState(499)
+  const [formHoldDays, setFormHoldDays] = useState(14)
+  const [formReserveRate, setFormReserveRate] = useState(10)
+  const [formReserveDays, setFormReserveDays] = useState(60)
   const [provisionLoading, setProvisionLoading] = useState(false)
   const [provisionError, setProvisionError] = useState<string | null>(null)
 
@@ -107,6 +120,21 @@ export default function SuperAdminPage() {
   const [editPayoutTerms, setEditPayoutTerms] = useState<string>('Weekly Wire / Crypto Transfer')
   const [feeSaving, setFeeSaving] = useState(false)
   const [feeError, setFeeError] = useState<string | null>(null)
+
+  // White-Label Domain, Branding & Locked Cost Modal State
+  const [configReseller, setConfigReseller] = useState<ResellerTenant | null>(null)
+  const [cfgDomains, setCfgDomains] = useState('')
+  const [cfgSiteName, setCfgSiteName] = useState('')
+  const [cfgLogoUrl, setCfgLogoUrl] = useState('')
+  const [cfgPrimaryColor, setCfgPrimaryColor] = useState('#00f0ff')
+  const [cfgWholesalePct, setCfgWholesalePct] = useState(9.0)
+  const [cfgFixedCents, setCfgFixedCents] = useState(0)
+  const [cfgSetupFee, setCfgSetupFee] = useState(1499)
+  const [cfgMonthlyFee, setCfgMonthlyFee] = useState(499)
+  const [cfgHoldDays, setCfgHoldDays] = useState(14)
+  const [cfgReserveRate, setCfgReserveRate] = useState(10)
+  const [cfgReserveDays, setCfgReserveDays] = useState(60)
+  const [cfgSaving, setCfgSaving] = useState(false)
 
   // Reset Password Modal State
   const [resetModalReseller, setResetModalReseller] = useState<ResellerTenant | null>(null)
@@ -268,6 +296,17 @@ export default function SuperAdminPage() {
     setFormPassword(generateStrongPassword())
     setFormFeeRate(12.0)
     setFormPayoutTerms('Weekly Wire / Crypto Transfer')
+    setFormDomains('')
+    setFormBrandName('')
+    setFormBrandLogo('')
+    setFormPrimaryColor('#00f0ff')
+    setFormWholesalePct(9.0)
+    setFormFixedCents(0)
+    setFormSetupFee(1499)
+    setFormMonthlyFee(499)
+    setFormHoldDays(14)
+    setFormReserveRate(10)
+    setFormReserveDays(60)
     setProvisionError(null)
     setShowProvisionModal(true)
   }
@@ -276,8 +315,8 @@ export default function SuperAdminPage() {
     e.preventDefault()
     setProvisionError(null)
 
-    if (formFeeRate < 9.0) {
-      setProvisionError('Merchant fee rate cannot be set lower than 9.0% Super Admin base fee.')
+    if (formFeeRate < formWholesalePct) {
+      setProvisionError(`Merchant fee rate cannot be lower than locked wholesale floor (${formWholesalePct}%).`)
       return
     }
 
@@ -289,6 +328,21 @@ export default function SuperAdminPage() {
         password: formPassword,
         merchantFeeRate: formFeeRate,
         payoutTerms: formPayoutTerms,
+        domains: formDomains,
+        branding: {
+          siteName: formBrandName.trim() || formName.trim(),
+          logoUrl: formBrandLogo.trim(),
+          primaryColor: formPrimaryColor.trim(),
+        },
+        pricing: {
+          wholesalePct: formWholesalePct,
+          wholesaleFixedCents: formFixedCents,
+          setupFee: formSetupFee,
+          monthlyFee: formMonthlyFee,
+          holdDays: formHoldDays,
+          reserveRate: formReserveRate,
+          reserveDays: formReserveDays,
+        },
       })
 
       if (res.data) {
@@ -335,6 +389,53 @@ export default function SuperAdminPage() {
     setEditMerchantFeeRate(reseller.feeSettings?.merchantFeeRate ?? 12.0)
     setEditPayoutTerms(reseller.payoutTerms || 'Weekly Wire / Crypto Transfer')
     setFeeError(null)
+  }
+
+  const handleOpenWhiteLabelModal = (reseller: ResellerTenant) => {
+    setConfigReseller(reseller)
+    setCfgDomains((reseller.domains || []).join(', '))
+    setCfgSiteName(reseller.branding?.siteName || reseller.name || '')
+    setCfgLogoUrl(reseller.branding?.logoUrl || '')
+    setCfgPrimaryColor(reseller.branding?.primaryColor || '#00f0ff')
+    setCfgWholesalePct(reseller.pricing?.wholesalePct ?? reseller.feeSettings?.basePlatformFee ?? 9.0)
+    setCfgFixedCents(reseller.pricing?.wholesaleFixedCents ?? 0)
+    setCfgSetupFee(reseller.pricing?.setupFee ?? 1499)
+    setCfgMonthlyFee(reseller.pricing?.monthlyFee ?? 499)
+    setCfgHoldDays(reseller.pricing?.holdDays ?? 14)
+    setCfgReserveRate(reseller.pricing?.reserveRate ?? 10)
+    setCfgReserveDays(reseller.pricing?.reserveDays ?? 60)
+  }
+
+  const handleSaveWhiteLabelConfig = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!configReseller) return
+    setCfgSaving(true)
+    try {
+      const res = await adminApi.updateResellerTenantConfig(configReseller.resellerId, {
+        domains: cfgDomains,
+        branding: {
+          siteName: cfgSiteName.trim(),
+          logoUrl: cfgLogoUrl.trim(),
+          primaryColor: cfgPrimaryColor.trim(),
+        },
+        pricing: {
+          wholesalePct: cfgWholesalePct,
+          wholesaleFixedCents: cfgFixedCents,
+          setupFee: cfgSetupFee,
+          monthlyFee: cfgMonthlyFee,
+          holdDays: cfgHoldDays,
+          reserveRate: cfgReserveRate,
+          reserveDays: cfgReserveDays,
+        },
+      })
+      showToast('White-Label Updated', res.message || 'Domain, branding, and locked pricing saved.', 'success')
+      setConfigReseller(null)
+      fetchResellers()
+    } catch (err: unknown) {
+      showToast('Error', err instanceof Error ? err.message : 'Failed to save white-label config', 'error')
+    } finally {
+      setCfgSaving(false)
+    }
   }
 
   const handleSaveFeeStructure = async (e: React.FormEvent) => {
@@ -935,6 +1036,16 @@ Status: ${reseller.status.toUpperCase()}`
                                 )}
                               </button>
 
+                              {/* White-Label Domain, Branding & Locked Cost */}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenWhiteLabelModal(reseller)}
+                                title="White-Label Domain, Branding & Locked Cost"
+                                className="p-1.5 rounded-lg bg-purple-950/50 hover:bg-purple-900/70 border border-purple-500/50 text-purple-300 transition-all cursor-pointer shadow-sm"
+                              >
+                                <Globe className="h-3.5 w-3.5 text-purple-300" />
+                              </button>
+
                               {/* Adjust Fee Structure & Spread */}
                               <button
                                 type="button"
@@ -1199,6 +1310,13 @@ Status: ${reseller.status.toUpperCase()}`
         </div>
       )}
 
+      {/* TAB 5: CHECKOUT LEADS & MARKETING CONTACTS */}
+      {activeTab === 'leads' && (
+        <div className="space-y-6 animate-fade-in">
+          <LeadsTab onShowToast={showToast} />
+        </div>
+      )}
+
       
         </div>
       </div>
@@ -1403,10 +1521,115 @@ Status: ${reseller.status.toUpperCase()}`
                   className="w-full accent-amber-400 cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px] text-slate-400">
-                  <span>9.0% Platform Base</span>
+                  <span>{formWholesalePct.toFixed(1)}% Platform Base</span>
                   <span className="text-fuchsia-300 font-bold">
-                    Reseller Markup Spread: +{(formFeeRate - 9.0).toFixed(1)}%
+                    Reseller Markup Spread: +{Math.max(0, formFeeRate - formWholesalePct).toFixed(1)}%
                   </span>
+                </div>
+              </div>
+
+              {/* White-Label Domain, Brand & Locked Cost */}
+              <div className="p-3 rounded-2xl bg-purple-950/20 border border-purple-500/30 space-y-2.5">
+                <div className="text-[11px] font-bold text-purple-200 uppercase tracking-wider">
+                  White-Label Domain, Branding &amp; Locked Cost (Optional)
+                </div>
+                <input
+                  type="text"
+                  value={formDomains}
+                  onChange={(e) => setFormDomains(e.target.value)}
+                  placeholder="Domain(s): ohsgaming.com, panel.ohsgaming.com"
+                  className="w-full bg-[#05091d] border border-purple-500/35 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-purple-400"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={formBrandName}
+                    onChange={(e) => setFormBrandName(e.target.value)}
+                    placeholder="Brand Name (OHS Gaming)"
+                    className="bg-[#05091d] border border-purple-500/35 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2 bg-[#05091d] border border-purple-500/35 rounded-xl px-2.5 py-1.5">
+                    <span className="text-[10px] text-slate-400">Theme</span>
+                    <input
+                      type="color"
+                      value={formPrimaryColor}
+                      onChange={(e) => setFormPrimaryColor(e.target.value)}
+                      className="h-6 w-8 bg-transparent border-0 cursor-pointer"
+                    />
+                    <span className="text-[10px] font-mono text-slate-300">{formPrimaryColor}</span>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={formBrandLogo}
+                  onChange={(e) => setFormBrandLogo(e.target.value)}
+                  placeholder="Logo Image URL (https://...)"
+                  className="w-full bg-[#05091d] border border-purple-500/35 rounded-xl px-3 py-2 text-xs text-white font-mono placeholder-slate-500 focus:outline-none"
+                />
+                <div className="grid grid-cols-3 gap-2 text-[10px]">
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Wholesale %</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={formWholesalePct}
+                      onChange={(e) => setFormWholesalePct(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#05091d] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Fixed Cents</label>
+                    <input
+                      type="number"
+                      value={formFixedCents}
+                      onChange={(e) => setFormFixedCents(parseInt(e.target.value, 10) || 0)}
+                      className="w-full bg-[#05091d] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Setup ($)</label>
+                    <input
+                      type="number"
+                      value={formSetupFee}
+                      onChange={(e) => setFormSetupFee(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#05091d] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Monthly ($)</label>
+                    <input
+                      type="number"
+                      value={formMonthlyFee}
+                      onChange={(e) => setFormMonthlyFee(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#05091d] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Hold Days</label>
+                    <input
+                      type="number"
+                      value={formHoldDays}
+                      onChange={(e) => setFormHoldDays(parseInt(e.target.value, 10) || 0)}
+                      className="w-full bg-[#05091d] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Reserve % / Days</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        value={formReserveRate}
+                        onChange={(e) => setFormReserveRate(parseFloat(e.target.value) || 0)}
+                        className="w-1/2 bg-[#05091d] border border-slate-700 rounded-lg px-1.5 py-1 text-white font-mono"
+                      />
+                      <input
+                        type="number"
+                        value={formReserveDays}
+                        onChange={(e) => setFormReserveDays(parseInt(e.target.value, 10) || 0)}
+                        className="w-1/2 bg-[#05091d] border border-slate-700 rounded-lg px-1.5 py-1 text-white font-mono"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1683,6 +1906,187 @@ Status: ${reseller.status.toUpperCase()}`
                   className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {resetLoading ? 'Updating...' : 'Set New Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 4: WHITE-LABEL DOMAIN, BRANDING & LOCKED PRICING */}
+      {configReseller && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 rounded-3xl bg-[#060b20] border-2 border-purple-400/80 shadow-[0_0_50px_rgba(168,85,247,0.35)] space-y-4 my-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-purple-500/20">
+              <div className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-purple-300" />
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    White-Label &amp; Wholesale Config: {configReseller.name}
+                  </h3>
+                  <p className="text-[11px] text-purple-300 font-mono">{configReseller.resellerId}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfigReseller(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveWhiteLabelConfig} className="space-y-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-200 block mb-1">Assigned Domain(s)</label>
+                <input
+                  type="text"
+                  value={cfgDomains}
+                  onChange={(e) => setCfgDomains(e.target.value)}
+                  placeholder="ohsgaming.com, panel.ohsgaming.com"
+                  className="w-full bg-[#05091d] border border-purple-500/40 rounded-xl px-3 py-2 text-white font-mono"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-200 block mb-1">Brand Site Name</label>
+                  <input
+                    type="text"
+                    value={cfgSiteName}
+                    onChange={(e) => setCfgSiteName(e.target.value)}
+                    placeholder="OHS Gaming"
+                    className="w-full bg-[#05091d] border border-purple-500/40 rounded-xl px-3 py-2 text-white"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-200 block mb-1">Theme Accent Color</label>
+                  <div className="flex items-center gap-2 bg-[#05091d] border border-purple-500/40 rounded-xl px-3 py-1.5">
+                    <input
+                      type="color"
+                      value={cfgPrimaryColor}
+                      onChange={(e) => setCfgPrimaryColor(e.target.value)}
+                      className="h-6 w-8 bg-transparent border-0 cursor-pointer"
+                    />
+                    <span className="font-mono text-slate-300">{cfgPrimaryColor}</span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-200 block mb-1">Brand Logo URL</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={cfgLogoUrl}
+                    onChange={(e) => setCfgLogoUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="flex-1 bg-[#05091d] border border-purple-500/40 rounded-xl px-3 py-2 text-white font-mono"
+                  />
+                  <label className="px-3 py-2 rounded-xl bg-purple-500/20 border border-purple-400/50 text-purple-200 font-bold cursor-pointer shrink-0">
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+                        try {
+                          const up = await adminApi.uploadBrandingAsset(file, 'pgxgateway/resellers')
+                          if (up.data?.url) setCfgLogoUrl(up.data.url)
+                        } catch (err: unknown) {
+                          showToast('Upload Failed', err instanceof Error ? err.message : 'Failed to upload logo', 'error')
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#040817] border border-amber-500/30 space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Locked Wholesale Floors (Reseller Cannot Undercut)
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px]">
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Wholesale %</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={cfgWholesalePct}
+                      onChange={(e) => setCfgWholesalePct(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#060b20] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Fixed Cents</label>
+                    <input
+                      type="number"
+                      value={cfgFixedCents}
+                      onChange={(e) => setCfgFixedCents(parseInt(e.target.value, 10) || 0)}
+                      className="w-full bg-[#060b20] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Setup Fee ($)</label>
+                    <input
+                      type="number"
+                      value={cfgSetupFee}
+                      onChange={(e) => setCfgSetupFee(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#060b20] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Monthly ($)</label>
+                    <input
+                      type="number"
+                      value={cfgMonthlyFee}
+                      onChange={(e) => setCfgMonthlyFee(parseFloat(e.target.value) || 0)}
+                      className="w-full bg-[#060b20] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Hold Days</label>
+                    <input
+                      type="number"
+                      value={cfgHoldDays}
+                      onChange={(e) => setCfgHoldDays(parseInt(e.target.value, 10) || 0)}
+                      className="w-full bg-[#060b20] border border-slate-700 rounded-lg px-2 py-1 text-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-slate-400 block mb-0.5">Reserve % / Days</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="number"
+                        value={cfgReserveRate}
+                        onChange={(e) => setCfgReserveRate(parseFloat(e.target.value) || 0)}
+                        className="w-1/2 bg-[#060b20] border border-slate-700 rounded-lg px-1.5 py-1 text-white font-mono"
+                      />
+                      <input
+                        type="number"
+                        value={cfgReserveDays}
+                        onChange={(e) => setCfgReserveDays(parseInt(e.target.value, 10) || 0)}
+                        className="w-1/2 bg-[#060b20] border border-slate-700 rounded-lg px-1.5 py-1 text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setConfigReseller(null)}
+                  className="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-300 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={cfgSaving}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 text-white font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {cfgSaving ? 'Saving...' : 'Save White-Label Config'}
                 </button>
               </div>
             </form>

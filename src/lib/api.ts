@@ -253,6 +253,7 @@ export const api = {
       whatsapp?: string
       telegram?: string
       password: string
+      resellerId?: string
     }) => {
       const res = await request<{ id: string; [key: string]: unknown }>('/auth/register', {
         method: 'POST',

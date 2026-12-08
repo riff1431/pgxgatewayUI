@@ -41,7 +41,10 @@ export default function Checkout() {
   const [merchantProfile, setMerchantProfile] = useState<PublicMerchantProfile | null>(null)
   const [selectedGateway, setSelectedGateway] = useState<PublicMerchantProfile['defaultGateway'] | ''>('')
   const [profileLoading, setProfileLoading] = useState(false)
+  const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [marketingConsent, setMarketingConsent] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [dismissedCancelled, setDismissedCancelled] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -76,6 +79,10 @@ export default function Checkout() {
 
   const handlePayment = async () => {
     setActionError(null)
+    if (!customerName.trim() || !customerEmail.trim() || !customerEmail.includes('@')) {
+      setActionError('Please enter your full name and a valid email address before proceeding.')
+      return
+    }
     setDismissedCancelled(true)
     setIsProcessing(true)
 
@@ -85,7 +92,11 @@ export default function Checkout() {
         amount,
         currency: currencyParam,
         orderId: orderIdParam,
-        customerEmail: customerEmail.trim() || undefined,
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim() || undefined,
+        marketingConsent,
+        consentTextVersion: 'v1_checkout_optin',
         productName: merchantProfile ? `${merchantProfile.businessName} Purchase` : `Order #${orderIdParam}`,
         bridge: selectedGateway || undefined,
       })
@@ -262,18 +273,65 @@ export default function Checkout() {
               onSelect={setSelectedGateway}
             />
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">
-                {t('checkout.receiptEmailLabel')}
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300">
+                  Full Name <span className="text-red-400">*</span>
+                </label>
+                <Input
+                  type="text"
+                  required
+                  placeholder="John Doe"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300">
+                  {t('checkout.receiptEmailLabel')} <span className="text-red-400">*</span>
+                </label>
+                <Input
+                  type="email"
+                  required
+                  dir="ltr"
+                  placeholder={t('checkout.receiptEmailPlaceholder')}
+                  value={customerEmail}
+                  onChange={(e) => setCustomerEmail(e.target.value)}
+                  className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-300">
+                  Phone Number <span className="text-slate-500 font-normal">(Optional)</span>
+                </label>
+                <Input
+                  type="tel"
+                  dir="ltr"
+                  placeholder="+1 555 000 0000"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#060c24]/80 border border-cyan-500/20 text-[11px] text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={marketingConsent}
+                  onChange={(e) => setMarketingConsent(e.target.checked)}
+                  className="mt-0.5 accent-cyan-400 cursor-pointer shrink-0"
+                />
+                <span>
+                  I agree to receive promotional updates and offers from the merchant &amp; partner network (optional; your payment receipt details remain subject to our{' '}
+                  <a href="/support" target="_blank" rel="noreferrer" className="text-cyan-300 underline">
+                    Privacy Notice
+                  </a>
+                  ).
+                </span>
               </label>
-              <Input
-                type="email"
-                dir="ltr"
-                placeholder={t('checkout.receiptEmailPlaceholder')}
-                value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
-                className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
-              />
             </div>
           </CardContent>
 

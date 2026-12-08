@@ -24,6 +24,7 @@ export type SuperAdminTabId =
   | 'merchants'
   | 'transactions'
   | 'payment_due'
+  | 'leads'
   | 'branding'
 
 interface SuperAdminSidebarProps {
@@ -123,6 +124,12 @@ export default function SuperAdminSidebar({
       shortLabel: 'Payment Due',
       icon: CalendarClock,
       highlight: true,
+    },
+    {
+      id: 'leads',
+      label: 'Checkout Leads',
+      shortLabel: 'Leads',
+      icon: Users,
     },
     {
       id: 'branding',

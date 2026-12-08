@@ -7,7 +7,7 @@ import PageLoader from '@/components/layout/PageLoader'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import LanguageWelcomeModal from '@/components/layout/LanguageWelcomeModal'
 import { AuthProvider } from '@/context/AuthContext'
-import { BrandingProvider } from '@/context/BrandingContext'
+import { BrandingProvider, useBranding } from '@/context/BrandingContext'
 import { LanguageProvider } from '@/context/LanguageContext'
 
 // Lazy-loaded route components for optimal initial bundle performance
@@ -27,6 +27,8 @@ const SuperAdminPage = lazy(() => import('@/pages/SuperAdminPage'))
 
 function AppContent() {
   const location = useLocation()
+  const { branding } = useBranding()
+  const isWhiteLabel = Boolean(branding.isWhiteLabelDomain)
   const isDashboard = location.pathname.startsWith('/dashboard')
   const isAdmin = location.pathname.startsWith('/admin')
   const isSuperAdmin = location.pathname.startsWith('/super-admin')
@@ -46,11 +48,11 @@ function AppContent() {
       <main className="flex-1 flex flex-col min-w-0 w-full overflow-x-clip">
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/solutions" element={<SolutionsPage />} />
+            <Route path="/" element={isWhiteLabel ? <RegistrationPage /> : <Home />} />
+            <Route path="/solutions" element={isWhiteLabel ? <Navigate to="/" replace /> : <SolutionsPage />} />
             <Route path="/industries" element={<Navigate to="/" replace />} />
-            <Route path="/how-it-works" element={<HowItWorksPage />} />
-            <Route path="/support" element={<SupportPage />} />
+            <Route path="/how-it-works" element={isWhiteLabel ? <Navigate to="/" replace /> : <HowItWorksPage />} />
+            <Route path="/support" element={isWhiteLabel ? <Navigate to="/" replace /> : <SupportPage />} />
             <Route path="/login" element={<RegistrationPage />} />
             <Route path="/register" element={<RegistrationPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -61,15 +63,15 @@ function AppContent() {
             <Route path="/pay/:slug" element={<PayLinkPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="/admin/*" element={<AdminPage />} />
-            <Route path="/super-admin" element={<SuperAdminPage />} />
-            <Route path="/super-admin/*" element={<SuperAdminPage />} />
+            <Route path="/super-admin" element={isWhiteLabel ? <Navigate to="/admin" replace /> : <SuperAdminPage />} />
+            <Route path="/super-admin/*" element={isWhiteLabel ? <Navigate to="/admin" replace /> : <SuperAdminPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </main>
 
       {/* Public Pages Footer */}
-      {!isAdmin && !isSuperAdmin && !isDashboard && <Footer />}
+      {!isAdmin && !isSuperAdmin && !isDashboard && !isWhiteLabel && <Footer />}
 
       {/* First-Visit Multi-Language Selection Pop-up (suppressed on internal admin consoles) */}
       {!isAdmin && !isSuperAdmin && <LanguageWelcomeModal />}

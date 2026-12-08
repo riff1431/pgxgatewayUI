@@ -55,10 +55,17 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [])
 
-  // Sync document title and favicon dynamically
+  // Sync document title, favicon, and primary accent CSS var dynamically
   useEffect(() => {
     if (branding.siteName) {
-      document.title = `${branding.siteName} - Institutional Payment Gateway`
+      document.title = branding.isWhiteLabelDomain
+        ? `${branding.siteName} - Merchant & Partner Portal`
+        : `${branding.siteName} - Institutional Payment Gateway`
+    }
+    if (branding.primaryColor) {
+      document.documentElement.style.setProperty('--brand-primary', branding.primaryColor)
+    } else {
+      document.documentElement.style.removeProperty('--brand-primary')
     }
     if (branding.faviconUrl) {
       const link: HTMLLinkElement | null = document.querySelector("link[rel*='icon']")
@@ -71,7 +78,7 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         document.head.appendChild(newLink)
       }
     }
-  }, [branding.siteName, branding.faviconUrl])
+  }, [branding.siteName, branding.faviconUrl, branding.primaryColor, branding.isWhiteLabelDomain])
 
   const updateLocalBranding = (newConfig: Partial<SystemConfigData>) => {
     setBranding((prev) => ({ ...prev, ...newConfig }))
