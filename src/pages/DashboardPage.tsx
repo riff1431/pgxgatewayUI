@@ -204,7 +204,13 @@ export default function DashboardPage() {
           </div>
           <button
             type="button"
-            onClick={() => setIsMonthlyModalOpen(true)}
+            onClick={() => {
+              if (isArxo || hideOfferAndLedger) {
+                setIsMonthlyModalOpen(true)
+              } else {
+                handleTabChange('invoices')
+              }
+            }}
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-extrabold text-xs cursor-pointer shrink-0"
           >
             Pay ${subscriptionMonthlyAmount} Now
@@ -529,7 +535,11 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setIsGracePopupOpen(false)
-                  setIsMonthlyModalOpen(true)
+                  if (isArxo || hideOfferAndLedger) {
+                    setIsMonthlyModalOpen(true)
+                  } else {
+                    handleTabChange('invoices')
+                  }
                 }}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-black cursor-pointer"
               >

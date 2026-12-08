@@ -79,7 +79,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
 
   useEffect(() => {
     setPage(1)
-  }, [statusFilter, searchQuery, tenantFilter, pageSize])
+  }, [statusFilter, searchQuery, tenantFilter, pageSize, hideIncomplete])
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true)
@@ -90,6 +90,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
         resellerId: tenantFilter,
         page: pageSize === 'all' ? 1 : page,
         limit: pageSize,
+        hideIncomplete,
       })
       if (res.data) {
         setTransactions(res.data)
@@ -110,7 +111,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, onShowToast])
+  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, hideIncomplete, onShowToast])
 
   const fetchOnePayQueue = useCallback(async () => {
     if (!isSuperAdmin) return

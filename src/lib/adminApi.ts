@@ -927,6 +927,7 @@ export const adminApi = {
     page?: number
     limit?: number | 'all'
     resellerId?: string
+    hideIncomplete?: boolean
   }) => {
     const query = new URLSearchParams()
     if (params?.status && params.status !== 'all') query.set('status', params.status)
@@ -935,6 +936,7 @@ export const adminApi = {
     if (params?.page) query.set('page', params.page.toString())
     if (params?.limit !== undefined) query.set('limit', params.limit.toString())
     if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
+    if (params?.hideIncomplete) query.set('hideIncomplete', 'true')
 
     const qs = query.toString() ? `?${query.toString()}` : ''
     return adminRequest<TransactionItem[]>(`/admin/transactions${qs}`, { method: 'GET' })
