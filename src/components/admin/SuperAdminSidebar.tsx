@@ -7,6 +7,7 @@ import {
   Sliders,
   Palette,
   Receipt,
+  CalendarClock,
   ShieldCheck,
   LogOut,
   RefreshCw,
@@ -22,6 +23,7 @@ export type SuperAdminTabId =
   | 'resellers'
   | 'merchants'
   | 'transactions'
+  | 'payment_due'
   | 'branding'
 
 interface SuperAdminSidebarProps {
@@ -114,6 +116,13 @@ export default function SuperAdminSidebar({
       label: 'Global Ledger',
       shortLabel: 'Master Ledger',
       icon: Receipt,
+    },
+    {
+      id: 'payment_due',
+      label: 'Payment Due',
+      shortLabel: 'Payment Due',
+      icon: CalendarClock,
+      highlight: true,
     },
     {
       id: 'branding',

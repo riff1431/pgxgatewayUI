@@ -35,6 +35,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
   const [transactions, setTransactions] = useState<TransactionItem[]>([])
   const [loading, setLoading] = useState(false)
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all')
+  const [hideIncomplete, setHideIncomplete] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [resellerOptions, setResellerOptions] = useState<{ id: string; label: string }[]>([
@@ -423,6 +424,19 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
 
             <button
               type="button"
+              onClick={() => setHideIncomplete((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+                hideIncomplete
+                  ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-300'
+                  : 'bg-[#091332] border-cyan-500/20 text-slate-400 hover:text-white'
+              }`}
+              title="Hide abandoned/expired incomplete checkout sessions"
+            >
+              {hideIncomplete ? 'Incomplete Hidden' : 'Showing Incomplete'}
+            </button>
+
+            <button
+              type="button"
               onClick={fetchTransactions}
               disabled={loading}
               className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-400/50 text-cyan-300 hover:bg-cyan-500/20 cursor-pointer transition-all shrink-0"
@@ -444,12 +458,13 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                 <th className="px-4 py-3.5 whitespace-nowrap">Customer / Order</th>
                 <th className="px-4 py-3.5 whitespace-nowrap text-right">Gross Sale</th>
                 {isSuperAdmin && (
-                  <th className="px-4 py-3.5 whitespace-nowrap text-right text-amber-300">9% Admin Fee</th>
+                  <th className="px-4 py-3.5 whitespace-nowrap text-right text-amber-300">Platform Fee</th>
                 )}
+                <th className="px-4 py-3.5 whitespace-nowrap text-right text-sky-300">Transaction Fee</th>
+                <th className="px-4 py-3.5 whitespace-nowrap text-right text-emerald-400">Merchant Net</th>
                 <th className="px-4 py-3.5 whitespace-nowrap text-right text-fuchsia-300">
                   {isSuperAdmin ? 'Reseller Profit' : 'Your Profit'}
                 </th>
-                <th className="px-4 py-3.5 whitespace-nowrap text-right text-emerald-400">Merchant Net</th>
                 <th className="px-4 py-3.5 whitespace-nowrap text-cyan-300">Hold & Reserve Schedule</th>
                 <th className="px-4 py-3.5 whitespace-nowrap text-center">Status</th>
               </tr>
@@ -457,23 +472,31 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
             <tbody className="divide-y divide-cyan-500/15">
               {loading && transactions.length === 0 ? (
                 <tr>
-                  <td colSpan={isSuperAdmin ? 10 : 9} className="p-8 text-center text-slate-400">
+                  <td colSpan={isSuperAdmin ? 11 : 10} className="p-8 text-center text-slate-400">
                     <Loader2 className="h-6 w-6 animate-spin mx-auto text-cyan-400 mb-2" />
                     <span>Loading transaction ledger...</span>
                   </td>
                 </tr>
-              ) : transactions.length === 0 ? (
-                <tr>
-                  <td colSpan={isSuperAdmin ? 10 : 9} className="p-12 text-center space-y-2">
-                    <Receipt className="h-10 w-10 text-slate-600 mx-auto" />
-                    <div className="text-slate-300 font-bold text-sm">No transactions found</div>
-                    <div className="text-slate-500 text-xs max-w-sm mx-auto">
-                      Transactions processed via connected Stripe gateways will automatically appear here.
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                transactions.map((txn) => {
+              ) : (() => {
+                const visibleTransactions = hideIncomplete
+                  ? transactions.filter(
+                      (t) => !(t.status === 'failed' && classifyFailedTransaction(t).kind === 'incomplete')
+                    )
+                  : transactions
+                if (visibleTransactions.length === 0) {
+                  return (
+                    <tr>
+                      <td colSpan={isSuperAdmin ? 11 : 10} className="p-12 text-center space-y-2">
+                        <Receipt className="h-10 w-10 text-slate-600 mx-auto" />
+                        <div className="text-slate-300 font-bold text-sm">No transactions found</div>
+                        <div className="text-slate-500 text-xs max-w-sm mx-auto">
+                          Transactions processed via connected Stripe gateways will automatically appear here.
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+                return visibleTransactions.map((txn) => {
                   const isSucceeded = txn.status === 'succeeded'
                   const isPending = txn.status === 'pending'
                   const isFailed = txn.status === 'failed'
@@ -590,21 +613,33 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                         ${txn.grossAmount.toFixed(2)}
                       </td>
 
-                      {/* Super Admin 9% Fee (Only visible to Super Admin) */}
-                      {isSuperAdmin && (
-                        <td className="px-4 py-3.5 whitespace-nowrap text-right font-black text-amber-300 font-mono">
-                          ${txn.platformFeeAmount.toFixed(2)}
-                        </td>
-                      )}
+                      {/* Platform Fee (% based on merchant agreement) */}
+                      {isSuperAdmin && (() => {
+                        const feeAmt = txn.resolvedPlatformFeeAmount ?? (isSucceeded ? txn.platformFeeAmount : 0)
+                        const feeRate = txn.resolvedPlatformFeeRate ?? txn.platformFeeRate
+                        return (
+                          <td className="px-4 py-3.5 whitespace-nowrap text-right font-mono">
+                            <div className="font-black text-amber-300">${feeAmt.toFixed(2)}</div>
+                            {isSucceeded && feeRate > 0 && (
+                              <div className="text-[10px] text-amber-300/70">{feeRate}%</div>
+                            )}
+                          </td>
+                        )
+                      })()}
 
-                      {/* Reseller Profit Spread */}
-                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-black text-fuchsia-300 font-mono">
-                        +${txn.resellerProfitAmount.toFixed(2)}
+                      {/* Per-Transaction Flat Fee (e.g. $0.30 / $0.85) */}
+                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-black text-sky-300 font-mono">
+                        ${(txn.resolvedTransactionFeeAmount ?? (isSucceeded ? (txn.transactionFeeAmount ?? (txn.fixedFeeCents || 0) / 100) : 0)).toFixed(2)}
                       </td>
 
                       {/* Merchant Net */}
                       <td className="px-4 py-3.5 whitespace-nowrap text-right font-black text-emerald-400 font-mono">
-                        ${txn.merchantNetAmount.toFixed(2)}
+                        ${(txn.resolvedMerchantNetAmount ?? (isSucceeded ? txn.merchantNetAmount : 0)).toFixed(2)}
+                      </td>
+
+                      {/* Reseller Profit Spread (Last among fee columns) */}
+                      <td className="px-4 py-3.5 whitespace-nowrap text-right font-black text-fuchsia-300 font-mono">
+                        +${(txn.resolvedResellerProfitAmount ?? (isSucceeded ? txn.resellerProfitAmount : 0)).toFixed(2)}
                       </td>
 
                       {/* Hold & Reserve Schedule */}
@@ -676,7 +711,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                     </tr>
                   )
                 })
-              )}
+              })()}
             </tbody>
           </table>
         </div>

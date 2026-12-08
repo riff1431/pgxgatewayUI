@@ -421,12 +421,19 @@ export interface TransactionItem {
   currency: string
   grossAmount: number
   grossCents?: number
-  platformFeeRate: number // Fixed 9%
+  platformFeeRate: number
   platformFeeAmount: number
   resellerFeeRate: number
   resellerFeeAmount: number
+  fixedFeeCents?: number
+  transactionFeeAmount?: number
   resellerProfitAmount: number
   merchantNetAmount: number
+  resolvedPlatformFeeRate?: number
+  resolvedPlatformFeeAmount?: number
+  resolvedTransactionFeeAmount?: number
+  resolvedMerchantNetAmount?: number
+  resolvedResellerProfitAmount?: number
   tier?: 1 | 2
   settlementHoldDays?: number
   settlementEligibleAt?: string
@@ -447,6 +454,59 @@ export interface TransactionItem {
   orderId?: string
   createdAt: string
   updatedAt: string
+}
+
+export interface PaymentDueTrancheItem {
+  transactionId: string
+  orderId?: string
+  customerEmail?: string
+  kind: 'hold_release' | 'reserve_release'
+  dueDate: string
+  grossAmount: number
+  feeAmount: number
+  reserveAmount: number
+  originalDueAmount: number
+  remainingDueAmount: number
+  holdDays?: number
+  reserveRate?: number
+}
+
+export interface PaymentDueMerchantGroup {
+  merchantId: string
+  merchantRefId: string
+  merchantName: string
+  merchantEmail?: string
+  preferredMethod: 'crypto_usdc' | 'bank_swift'
+  payoutDestination?: string
+  totalDue: number
+  holdDue: number
+  reserveDue: number
+  itemCount: number
+  items: PaymentDueTrancheItem[]
+}
+
+export interface PaymentDueDayBucket {
+  date: string
+  label: string
+  isToday: boolean
+  totalDue: number
+  merchantCount: number
+  itemCount: number
+  merchants: PaymentDueMerchantGroup[]
+}
+
+export interface PaymentDueLedgerResponse {
+  todayDate: string
+  summary: {
+    todayTotal: number
+    todayMerchantCount: number
+    todayItemCount: number
+    overdueTotal: number
+    overdueMerchantCount: number
+    weekTotal: number
+  }
+  overdue: PaymentDueMerchantGroup[]
+  days: PaymentDueDayBucket[]
 }
 
 export interface ResellerStripeConfig {
@@ -838,6 +898,15 @@ export const adminApi = {
 
     const qs = query.toString() ? `?${query.toString()}` : ''
     return adminRequest<TransactionItem[]>(`/admin/transactions${qs}`, { method: 'GET' })
+  },
+
+  getPaymentDueLedger: async (params?: { resellerId?: string; days?: number; date?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
+    if (params?.days) query.set('days', String(params.days))
+    if (params?.date) query.set('date', params.date)
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    return adminRequest<PaymentDueLedgerResponse>(`/admin/payment-due${qs}`, { method: 'GET' })
   },
 
   getSuperAdminResellersList: async () => {

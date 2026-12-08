@@ -40,6 +40,7 @@ import BrandingTab from '@/components/admin/BrandingTab'
 import Logo from '@/components/brand/Logo'
 import SuperAdminAnalyticsBar from '@/components/admin/SuperAdminAnalyticsBar'
 import TransactionsTab from '@/components/admin/TransactionsTab'
+import PaymentDueTab from '@/components/admin/PaymentDueTab'
 import SuperAdminIntegrationDesk from '@/components/admin/SuperAdminIntegrationDesk'
 import PlatformSettingsTab from '@/components/admin/PlatformSettingsTab'
 import SuperAdminSidebar, { type SuperAdminTabId } from '@/components/admin/SuperAdminSidebar'
@@ -1188,6 +1189,13 @@ Status: ${reseller.status.toUpperCase()}`
       {activeTab === 'transactions' && (
         <div className="space-y-6 animate-fade-in">
           <TransactionsTab onShowToast={showToast} isSuperAdmin={true} />
+        </div>
+      )}
+
+      {/* TAB 4: PAYMENT DUE LEDGER (DAILY & 7-DAY FORECAST) */}
+      {activeTab === 'payment_due' && (
+        <div className="space-y-6 animate-fade-in">
+          <PaymentDueTab onShowToast={showToast} />
         </div>
       )}
 
