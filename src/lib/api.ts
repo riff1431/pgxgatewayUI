@@ -55,15 +55,22 @@ export interface ApiMerchant {
     accepted?: boolean
     acceptedAt?: string
   }
+  liveActivatedAt?: string
   subscription?: {
-    status: 'active' | 'past_due' | 'canceled' | 'none'
+    status: 'active' | 'past_due' | 'canceled' | 'suspended' | 'none'
     monthlyFee: number
     nextBillingDate?: string
     lastBilledDate?: string
     stripeCustomerId?: string
     autoRenew: boolean
     failureCount?: number
+    gracePeriodStart?: string
     gracePeriodEnd?: string
+    waived?: boolean
+    waivedAt?: string
+    waivedReason?: string
+    suspendedAt?: string
+    suspendedReason?: string
   }
   payoutSettings?: {
     preferredMethod?: 'crypto_usdc' | 'bank_swift'

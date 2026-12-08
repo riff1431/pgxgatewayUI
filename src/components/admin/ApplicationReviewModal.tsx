@@ -1230,6 +1230,62 @@ export default function ApplicationReviewModal({
                         </div>
                       </div>
                     )}
+
+                    {/* Waive Monthly Maintenance Fee Control */}
+                    <div className="pt-2 border-t border-purple-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] font-bold text-slate-200">
+                          Monthly Maintenance Fee ({app.subscription?.waived ? 'Waived' : `$${app.subscription?.monthlyFee ?? 99}/mo`})
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {app.subscription?.waived
+                            ? 'Waived by admin — client will not be charged or auto-paused.'
+                            : 'Billed 30 days from Live date (48h grace before gateway pause).'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={setupStatusSaving}
+                        onClick={async () => {
+                          setSetupStatusSaving(true)
+                          setSetupActionError(null)
+                          setSetupActionSuccess(null)
+                          try {
+                            const nextWaived = !Boolean(app.subscription?.waived)
+                            const res = await adminApi.waiveMerchantMonthlyFee(app._id, {
+                              waived: nextWaived,
+                            })
+                            app.subscription = {
+                              ...(app.subscription || { status: 'active', monthlyFee: 99, autoRenew: true }),
+                              ...(res.data?.subscription || {}),
+                              waived: nextWaived,
+                            }
+                            if (res.data?.accountMode === 'live') {
+                              app.accountMode = 'live'
+                            }
+                            setSetupActionSuccess(
+                              nextWaived
+                                ? 'Monthly maintenance fee waived.'
+                                : 'Monthly maintenance billing resumed.'
+                            )
+                            window.dispatchEvent(new Event('pgx_super_analytics_refresh'))
+                          } catch (err: unknown) {
+                            setSetupActionError(
+                              err instanceof Error ? err.message : 'Failed to update monthly fee waiver'
+                            )
+                          } finally {
+                            setSetupStatusSaving(false)
+                          }
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer shrink-0 disabled:opacity-50 ${
+                          app.subscription?.waived
+                            ? 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
+                            : 'bg-purple-500/15 border-purple-400/50 text-purple-200 hover:bg-purple-500/25'
+                        }`}
+                      >
+                        {app.subscription?.waived ? 'Resume Monthly Billing' : 'Waive Monthly Fee'}
+                      </button>
+                    </div>
                   </div>
                 )
               })()}

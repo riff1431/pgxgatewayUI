@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import {
   adminApi,
+  type ClientsDueLedgerResponse,
+  type ClientsDueMerchantItem,
   type PaymentDueLedgerResponse,
   type PaymentDueMerchantGroup,
 } from '@/lib/adminApi'
@@ -24,7 +26,11 @@ interface PaymentDueTabProps {
 }
 
 export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
+  const [ledgerMode, setLedgerMode] = useState<'platform' | 'clients'>('platform')
   const [data, setData] = useState<PaymentDueLedgerResponse | null>(null)
+  const [clientsData, setClientsData] = useState<ClientsDueLedgerResponse | null>(null)
+  const [clientsFilter, setClientsFilter] = useState<'all' | 'due_now' | 'suspended' | 'upcoming' | 'waived'>('all')
+  const [clientActionId, setClientActionId] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [tenantFilter, setTenantFilter] = useState<string>('all')
   const [resellerOptions, setResellerOptions] = useState<{ id: string; label: string }[]>([
@@ -67,18 +73,29 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
   const fetchSchedule = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await adminApi.getPaymentDueLedger({
-        resellerId: tenantFilter,
-        days: 7,
-      })
-      if (res.data) {
-        setData(res.data)
+      const [platformRes, clientsRes] = await Promise.all([
+        adminApi.getPaymentDueLedger({
+          resellerId: tenantFilter,
+          days: 7,
+        }),
+        adminApi.getClientsDueLedger({
+          resellerId: tenantFilter,
+        }),
+      ])
+      if (platformRes.data) {
+        setData(platformRes.data)
         setSelectedView((prev) => {
-          if (prev === 'today' || (prev !== 'overdue' && !res.data!.days.some((d) => d.date === prev))) {
-            return res.data!.todayDate
+          if (
+            prev === 'today' ||
+            (prev !== 'overdue' && !platformRes.data!.days.some((d) => d.date === prev))
+          ) {
+            return platformRes.data!.todayDate
           }
           return prev
         })
+      }
+      if (clientsRes.data) {
+        setClientsData(clientsRes.data)
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to load Payment Due schedule'
@@ -87,6 +104,43 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
       setLoading(false)
     }
   }, [tenantFilter, onShowToast])
+
+  const handleToggleWaive = async (item: ClientsDueMerchantItem) => {
+    setClientActionId(item.merchantId)
+    try {
+      const nextWaived = !item.waived
+      await adminApi.waiveMerchantMonthlyFee(item.merchantId, { waived: nextWaived })
+      onShowToast(
+        nextWaived ? 'Monthly Fee Waived' : 'Monthly Billing Resumed',
+        nextWaived
+          ? `Monthly maintenance fee waived for ${item.merchantName}.`
+          : `Monthly maintenance billing resumed for ${item.merchantName}.`,
+        'success'
+      )
+      await fetchSchedule()
+    } catch (err: unknown) {
+      onShowToast('Error', err instanceof Error ? err.message : 'Failed to update waiver', 'error')
+    } finally {
+      setClientActionId(null)
+    }
+  }
+
+  const handleMarkMonthlyPaid = async (item: ClientsDueMerchantItem) => {
+    setClientActionId(item.merchantId)
+    try {
+      await adminApi.markMerchantMonthlyPaid(item.merchantId)
+      onShowToast(
+        'Monthly Fee Marked Paid',
+        `$${item.monthlyFee.toFixed(2)} recorded for ${item.merchantName}. Next cycle +30 days.`,
+        'success'
+      )
+      await fetchSchedule()
+    } catch (err: unknown) {
+      onShowToast('Error', err instanceof Error ? err.message : 'Failed to mark monthly paid', 'error')
+    } finally {
+      setClientActionId(null)
+    }
+  }
 
   useEffect(() => {
     fetchSchedule()
@@ -191,8 +245,45 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
       ? data?.summary.overdueTotal ?? 0
       : activeDayBucket?.totalDue ?? 0
 
+  const filteredClients = (clientsData?.items || []).filter((item) =>
+    clientsFilter === 'all' ? true : item.bucket === clientsFilter
+  )
+
   return (
     <div className="space-y-5 w-full max-w-full min-w-0">
+      {/* Platform Due (Default) vs Clients Due Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center p-1 rounded-2xl bg-[#050c26] border border-cyan-500/30">
+          <button
+            type="button"
+            onClick={() => setLedgerMode('platform')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              ledgerMode === 'platform'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black shadow-[0_0_12px_rgba(0,240,255,0.35)]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            Platform Due (We Owe Merchants)
+          </button>
+          <button
+            type="button"
+            onClick={() => setLedgerMode('clients')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              ledgerMode === 'clients'
+                ? 'bg-gradient-to-r from-purple-500 to-cyan-500 text-white font-black shadow-[0_0_12px_rgba(168,85,247,0.35)]'
+                : 'text-slate-300 hover:text-white'
+            }`}
+          >
+            <span>Clients Due (Monthly Fees Owed Us)</span>
+            {((clientsData?.summary.dueNowCount ?? 0) + (clientsData?.summary.suspendedCount ?? 0)) > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black">
+                {(clientsData?.summary.dueNowCount ?? 0) + (clientsData?.summary.suspendedCount ?? 0)}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
       {/* Portfolio Filter & Refresh */}
       <div className="rounded-2xl bg-[#050c26] border border-cyan-500/25 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
@@ -226,6 +317,208 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
         </div>
       </div>
 
+      {ledgerMode === 'clients' ? (
+        <div className="space-y-4">
+          {/* Clients Due Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <button
+              type="button"
+              onClick={() => setClientsFilter('due_now')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition-all ${
+                clientsFilter === 'due_now'
+                  ? 'bg-amber-950/35 border-amber-400'
+                  : 'bg-[#060b20] border-amber-500/35 hover:border-amber-400/60'
+              }`}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Due Now (48h Grace)
+              </div>
+              <div className="text-2xl font-black font-mono text-white mt-1">
+                ${(clientsData?.summary.dueNowTotal ?? 0).toFixed(2)}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                {clientsData?.summary.dueNowCount ?? 0} client(s)
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setClientsFilter('suspended')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition-all ${
+                clientsFilter === 'suspended'
+                  ? 'bg-red-950/35 border-red-400'
+                  : 'bg-[#060b20] border-red-500/35 hover:border-red-400/60'
+              }`}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                Paused / Suspended (Past 48h)
+              </div>
+              <div className="text-2xl font-black font-mono text-white mt-1">
+                ${(clientsData?.summary.suspendedTotal ?? 0).toFixed(2)}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                {clientsData?.summary.suspendedCount ?? 0} gateway(s) paused
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setClientsFilter('upcoming')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition-all ${
+                clientsFilter === 'upcoming'
+                  ? 'bg-cyan-950/35 border-cyan-400'
+                  : 'bg-[#060b20] border-cyan-500/35 hover:border-cyan-400/60'
+              }`}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                Upcoming (30d From Live)
+              </div>
+              <div className="text-2xl font-black font-mono text-white mt-1">
+                ${(clientsData?.summary.upcomingTotal ?? 0).toFixed(2)}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                {clientsData?.summary.upcomingCount ?? 0} active client(s)
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setClientsFilter(clientsFilter === 'waived' ? 'all' : 'waived')}
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition-all ${
+                clientsFilter === 'waived'
+                  ? 'bg-emerald-950/35 border-emerald-400'
+                  : 'bg-[#060b20] border-emerald-500/35 hover:border-emerald-400/60'
+              }`}
+            >
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Waived Monthly Fee
+              </div>
+              <div className="text-2xl font-black font-mono text-white mt-1">
+                {clientsData?.summary.waivedCount ?? 0}
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">Click to filter / reset</div>
+            </button>
+          </div>
+
+          <div className="rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/70 overflow-hidden">
+            <div className="px-5 py-4 bg-[#050c26] border-b border-cyan-500/20 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-white">
+                  Clients Due — Monthly Maintenance Schedule
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Monthly billing starts 30 days after going Live. Unpaid accounts enter 48h grace before gateway auto-pause.
+                </p>
+              </div>
+              {clientsFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setClientsFilter('all')}
+                  className="px-3 py-1 rounded-lg bg-slate-800 text-xs font-bold text-cyan-300 cursor-pointer"
+                >
+                  Show All ({clientsData?.items.length ?? 0})
+                </button>
+              )}
+            </div>
+
+            {filteredClients.length === 0 ? (
+              <div className="p-10 text-center text-slate-400 text-sm">
+                No merchants match this filter.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse min-w-[780px]">
+                  <thead>
+                    <tr className="border-b border-cyan-500/20 bg-[#09153d]/50 text-slate-300 font-bold uppercase tracking-wider text-[10px]">
+                      <th className="px-4 py-3">Merchant</th>
+                      <th className="px-4 py-3">Live Since</th>
+                      <th className="px-4 py-3">Next Due Date</th>
+                      <th className="px-4 py-3 text-right">Monthly Fee</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-cyan-500/15">
+                    {filteredClients.map((item) => {
+                      const busy = clientActionId === item.merchantId
+                      return (
+                        <tr key={item.merchantId} className="hover:bg-slate-800/30">
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-white">{item.merchantName}</div>
+                            <div className="text-[10px] font-mono text-fuchsia-300">
+                              {item.merchantRefId}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-slate-300">
+                            {new Date(item.liveSince).toLocaleDateString()}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-cyan-300">
+                            <div>{new Date(item.nextDueDate).toLocaleDateString()}</div>
+                            {!item.waived && item.bucket === 'upcoming' && (
+                              <div className="text-[10px] text-slate-400">
+                                in {item.daysUntilDue} day(s)
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-black text-white">
+                            ${item.monthlyFee.toFixed(2)}
+                          </td>
+                          <td className="px-4 py-3">
+                            {item.bucket === 'waived' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 text-[10px] font-bold">
+                                Waived
+                              </span>
+                            ) : item.bucket === 'suspended' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-red-500/15 border border-red-400/50 text-red-300 text-[10px] font-bold">
+                                Gateway Paused (Overdue)
+                              </span>
+                            ) : item.bucket === 'due_now' ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/50 text-amber-300 text-[10px] font-bold">
+                                Due Now · {item.hoursRemainingGrace}h Grace Left
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-[10px] font-bold">
+                                Upcoming
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleToggleWaive(item)}
+                                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer disabled:opacity-50 ${
+                                  item.waived
+                                    ? 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
+                                    : 'bg-purple-500/15 border-purple-400/50 text-purple-200 hover:bg-purple-500/25'
+                                }`}
+                              >
+                                {item.waived ? 'Resume Billing' : 'Waive Fee'}
+                              </button>
+                              {!item.waived && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleMarkMonthlyPaid(item)}
+                                  className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50"
+                                >
+                                  Mark Paid
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Today's Status Banner & Weekly Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div
@@ -569,6 +862,8 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   )
 }

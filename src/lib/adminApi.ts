@@ -294,15 +294,22 @@ export interface ApplicationItem {
     accepted?: boolean
     acceptedAt?: string
   }
+  liveActivatedAt?: string
   subscription?: {
-    status: 'active' | 'past_due' | 'canceled' | 'none'
+    status: 'active' | 'past_due' | 'canceled' | 'suspended' | 'none'
     monthlyFee: number
     nextBillingDate?: string
     lastBilledDate?: string
     stripeCustomerId?: string
     autoRenew: boolean
     failureCount?: number
+    gracePeriodStart?: string
     gracePeriodEnd?: string
+    waived?: boolean
+    waivedAt?: string
+    waivedReason?: string
+    suspendedAt?: string
+    suspendedReason?: string
   }
   payoutSettings?: {
     preferredMethod?: 'crypto_usdc' | 'bank_swift'
@@ -507,6 +514,39 @@ export interface PaymentDueLedgerResponse {
   }
   overdue: PaymentDueMerchantGroup[]
   days: PaymentDueDayBucket[]
+}
+
+export interface ClientsDueMerchantItem {
+  merchantId: string
+  merchantRefId: string
+  merchantName: string
+  merchantEmail?: string
+  resellerId: string
+  accountMode: 'trial' | 'live' | 'suspended'
+  monthlyFee: number
+  liveSince: string
+  nextDueDate: string
+  lastBilledDate: string | null
+  gracePeriodEnd: string | null
+  hoursRemainingGrace: number
+  daysUntilDue: number
+  waived: boolean
+  waivedAt: string | null
+  waivedReason: string
+  bucket: 'due_now' | 'suspended' | 'upcoming' | 'waived'
+}
+
+export interface ClientsDueLedgerResponse {
+  summary: {
+    dueNowTotal: number
+    dueNowCount: number
+    suspendedTotal: number
+    suspendedCount: number
+    upcomingTotal: number
+    upcomingCount: number
+    waivedCount: number
+  }
+  items: ClientsDueMerchantItem[]
 }
 
 export interface ResellerStripeConfig {
@@ -907,6 +947,37 @@ export const adminApi = {
     if (params?.date) query.set('date', params.date)
     const qs = query.toString() ? `?${query.toString()}` : ''
     return adminRequest<PaymentDueLedgerResponse>(`/admin/payment-due${qs}`, { method: 'GET' })
+  },
+
+  getClientsDueLedger: async (params?: { resellerId?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.resellerId && params.resellerId !== 'all') query.set('resellerId', params.resellerId)
+    const qs = query.toString() ? `?${query.toString()}` : ''
+    return adminRequest<ClientsDueLedgerResponse>(`/admin/clients-due${qs}`, { method: 'GET' })
+  },
+
+  waiveMerchantMonthlyFee: async (
+    merchantId: string,
+    payload: { waived: boolean; reason?: string }
+  ) => {
+    return adminRequest<{
+      merchantId: string
+      accountMode: string
+      subscription: ApplicationItem['subscription']
+    }>(`/admin/applications/${merchantId}/monthly-waive`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  markMerchantMonthlyPaid: async (merchantId: string) => {
+    return adminRequest<{
+      merchantId: string
+      accountMode: string
+      subscription: ApplicationItem['subscription']
+    }>(`/admin/applications/${merchantId}/monthly-mark-paid`, {
+      method: 'POST',
+    })
   },
 
   getSuperAdminResellersList: async () => {

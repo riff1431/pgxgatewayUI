@@ -48,6 +48,38 @@ export default function DashboardPage() {
   // Setup Payment Modal State
   const [isSetupModalOpen, setIsSetupModalOpen] = useState(false)
 
+  const isSubscriptionDueOrSuspended = Boolean(
+    !merchant?.subscription?.waived &&
+      (merchant?.subscription?.status === 'past_due' ||
+        merchant?.accountMode === 'suspended' ||
+        merchant?.subscription?.status === 'suspended')
+  )
+  const isSubscriptionSuspended = Boolean(
+    !merchant?.subscription?.waived &&
+      (merchant?.accountMode === 'suspended' || merchant?.subscription?.status === 'suspended')
+  )
+  const subscriptionGraceHoursLeft = merchant?.subscription?.gracePeriodEnd
+    ? Math.max(
+        0,
+        Math.ceil((new Date(merchant.subscription.gracePeriodEnd).getTime() - Date.now()) / (60 * 60 * 1000))
+      )
+    : 48
+  const subscriptionMonthlyAmount =
+    merchant?.subscription?.monthlyFee ??
+    merchant?.arxopayWholesale?.monthlyMaintenance?.amount ??
+    99
+
+  const [isGracePopupOpen, setIsGracePopupOpen] = useState(false)
+
+  useEffect(() => {
+    if (!merchant?._id || !isSubscriptionDueOrSuspended) return
+    const key = `pgx_monthly_grace_popup_${merchant._id}`
+    if (!sessionStorage.getItem(key)) {
+      setIsGracePopupOpen(true)
+      sessionStorage.setItem(key, '1')
+    }
+  }, [merchant?._id, isSubscriptionDueOrSuspended])
+
   // 30-Day Monthly Maintenance Modal State & Auto Pop-up
   const [isMonthlyModalOpen, setIsMonthlyModalOpen] = useState(false)
   const isLive = merchant?.accountMode === 'live'
@@ -140,6 +172,42 @@ export default function DashboardPage() {
             className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Subscription 48-Hour Grace / Auto-Suspended Alert Banner */}
+      {isSubscriptionDueOrSuspended && (
+        <div
+          className={`w-full mb-5 rounded-2xl border-[1.5px] p-3.5 sm:p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in backdrop-blur-xl ${
+            isSubscriptionSuspended
+              ? 'bg-red-950/70 border-red-400 shadow-[0_0_25px_rgba(239,68,68,0.35)]'
+              : 'bg-amber-950/70 border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.35)]'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <AlertTriangle
+              className={`w-5 h-5 shrink-0 ${isSubscriptionSuspended ? 'text-red-300' : 'text-amber-300'}`}
+            />
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-xs sm:text-sm font-black text-white">
+                {isSubscriptionSuspended
+                  ? `Gateway Paused — Monthly Fee Overdue ($${subscriptionMonthlyAmount})`
+                  : `Monthly Fee Due ($${subscriptionMonthlyAmount}) — ${subscriptionGraceHoursLeft}h Left Before Auto-Pause`}
+              </div>
+              <p className="text-[11px] text-slate-200">
+                {isSubscriptionSuspended
+                  ? 'Your live checkout gateway is paused because the 48-hour grace period expired. Pay now or contact support to reactivate.'
+                  : 'Your 30-day billing cycle has arrived. Please settle your monthly maintenance fee within 48 hours to keep your live gateway active.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMonthlyModalOpen(true)}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 font-extrabold text-xs cursor-pointer shrink-0"
+          >
+            Pay ${subscriptionMonthlyAmount} Now
           </button>
         </div>
       )}
@@ -420,8 +488,57 @@ export default function DashboardPage() {
         onClose={() => setIsMonthlyModalOpen(false)}
         merchantLegalName={merchant?.legalName || merchant?.fullName}
         merchantRefId={merchant?.refId}
-        amount={merchant?.arxopayWholesale?.monthlyMaintenance?.amount || 499}
+        amount={subscriptionMonthlyAmount}
       />
+
+      {/* 48-Hour Grace / Gateway Suspension Reminder Popup */}
+      {isGracePopupOpen && isSubscriptionDueOrSuspended && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl bg-[#060b20] border-2 border-amber-400/80 shadow-[0_0_40px_rgba(245,158,11,0.35)] p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="h-6 w-6 text-amber-400 shrink-0" />
+                <h3 className="text-base font-black text-white">
+                  {isSubscriptionSuspended
+                    ? 'Gateway Paused: Monthly Fee Overdue'
+                    : 'Monthly Maintenance Fee Due'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsGracePopupOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {isSubscriptionSuspended
+                ? `Your $${subscriptionMonthlyAmount} monthly maintenance fee remained unpaid past the 48-hour grace period, so your live gateway has been paused. Complete payment to reactivate immediately.`
+                : `Your 30-day cycle from Go-Live is complete and your $${subscriptionMonthlyAmount} monthly maintenance fee is due. You have ${subscriptionGraceHoursLeft} hour(s) remaining before your gateway automatically pauses.`}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsGracePopupOpen(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsGracePopupOpen(false)
+                  setIsMonthlyModalOpen(true)
+                }}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-xs font-black cursor-pointer"
+              >
+                Pay ${subscriptionMonthlyAmount} Now
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )
