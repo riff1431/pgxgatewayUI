@@ -43,17 +43,20 @@ export default function SuperAdminAnalyticsBar({ onRefresh }: SuperAdminAnalytic
     loadAnalytics(period)
   }, [])
 
-  const setupFees = (data.totalSetupFees !== undefined && data.totalSetupFees > 0)
-    ? data.totalSetupFees
-    : (data.approvedMerchants * 1499)
+  useEffect(() => {
+    const onRefreshEvent = () => {
+      void loadAnalytics(period)
+    }
+    window.addEventListener('pgx_super_analytics_refresh', onRefreshEvent)
+    return () => window.removeEventListener('pgx_super_analytics_refresh', onRefreshEvent)
+  }, [period])
 
-  const monthlyRecurring = (data.totalMonthlyRecurring !== undefined && data.totalMonthlyRecurring > 0)
-    ? data.totalMonthlyRecurring
-    : (data.approvedMerchants * 499)
-
-  const combinedRevenue = (data.totalPlatformRevenue !== undefined && data.totalPlatformRevenue > 0)
-    ? data.totalPlatformRevenue
-    : (data.totalPlatformFees + setupFees + monthlyRecurring)
+  const setupFees = Number(data.totalSetupFees ?? 0)
+  const monthlyRecurring = Number(data.totalMonthlyRecurring ?? 0)
+  const combinedRevenue =
+    data.totalPlatformRevenue !== undefined
+      ? Number(data.totalPlatformRevenue)
+      : Number((data.totalPlatformFees + setupFees + monthlyRecurring).toFixed(2))
 
   return (
     <div className="w-full max-w-full min-w-0 rounded-3xl bg-gradient-to-r from-[#060c28] via-[#09153d] to-[#060c28] border-[1.5px] border-cyan-400/80 shadow-[0_0_30px_rgba(0,240,255,0.3)] p-4 sm:p-6 backdrop-blur-xl relative overflow-hidden">
@@ -166,7 +169,9 @@ export default function SuperAdminAnalyticsBar({ onRefresh }: SuperAdminAnalytic
             ${setupFees.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[10px] text-purple-300/80 mt-0.5 truncate">
-            $1,499 / $2,500 per act.
+            {data.paidSetupMerchantsCount !== undefined
+              ? `${data.paidSetupMerchantsCount} paid merchant${data.paidSetupMerchantsCount === 1 ? '' : 's'}`
+              : 'Paid setup fees only'}
           </div>
         </div>
 
@@ -180,7 +185,9 @@ export default function SuperAdminAnalyticsBar({ onRefresh }: SuperAdminAnalytic
             ${monthlyRecurring.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[10px] text-blue-300/80 mt-0.5 truncate">
-            $499 / mo recurring
+            {data.activeSubscriptionsCount !== undefined
+              ? `${data.activeSubscriptionsCount} active subscription${data.activeSubscriptionsCount === 1 ? '' : 's'}`
+              : 'Active subscriptions only'}
           </div>
         </div>
 

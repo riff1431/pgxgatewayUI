@@ -359,6 +359,7 @@ export default function UnderwritingDesk({
       )
       setSelectedApp(null)
       fetchData()
+      window.dispatchEvent(new CustomEvent('pgx_super_analytics_refresh'))
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to submit underwriting review'
       showToast('Action Failed', msg, 'error')
@@ -391,6 +392,7 @@ export default function UnderwritingDesk({
       showToast('Converted to Live! 🚀', 'Merchant is now permanently active for live processing.', 'success')
       setSelectedApp(null)
       fetchData()
+      window.dispatchEvent(new CustomEvent('pgx_super_analytics_refresh'))
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to convert to live'
       showToast('Conversion Failed', msg, 'error')
@@ -1220,6 +1222,26 @@ export default function UnderwritingDesk({
                             <span>Draft</span>
                           </span>
                         )}
+                        {isSuperAdmin && isApproved && (() => {
+                          const isSetupPaid = Boolean(app.resolvedSetupFeePaid ?? app.setupFeePaid)
+                          const paidAmt = Number(app.resolvedSetupFeeAmount ?? app.setupFeeAmount ?? 0)
+                          return (
+                            <div className="mt-1">
+                              <button
+                                type="button"
+                                onClick={() => openReviewModal(app, 'dossier')}
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold border cursor-pointer transition-colors ${
+                                  isSetupPaid
+                                    ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40 hover:bg-emerald-500/20'
+                                    : 'text-amber-300 bg-amber-500/10 border-amber-400/40 hover:bg-amber-500/20'
+                                }`}
+                                title="Click to toggle Setup Fee Paid / Unpaid or generate custom Stripe link"
+                              >
+                                <span>{isSetupPaid ? `Setup Paid ($${paidAmt.toLocaleString('en-US')})` : 'Setup Unpaid'}</span>
+                              </button>
+                            </div>
+                          )
+                        })()}
                       </td>
 
                       {/* Offer Status */}
@@ -1451,6 +1473,21 @@ export default function UnderwritingDesk({
                           Hidden View
                         </span>
                       )}
+                      {isSuperAdmin && isApproved && (() => {
+                        const isSetupPaid = Boolean(app.resolvedSetupFeePaid ?? app.setupFeePaid)
+                        const paidAmt = Number(app.resolvedSetupFeeAmount ?? app.setupFeeAmount ?? 0)
+                        return (
+                          <span
+                            className={`ms-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              isSetupPaid
+                                ? 'text-emerald-300 bg-emerald-500/10 border-emerald-400/40'
+                                : 'text-amber-300 bg-amber-500/10 border-amber-400/40'
+                            }`}
+                          >
+                            {isSetupPaid ? `Setup Paid ($${paidAmt.toLocaleString('en-US')})` : 'Setup Unpaid'}
+                          </span>
+                        )
+                      })()}
                     </div>
                   </div>
                 </div>
@@ -1548,6 +1585,37 @@ export default function UnderwritingDesk({
               selectedApp && a._id === selectedApp._id ? { ...a, hideOfferAndLedger } : a
             )
           )
+        }}
+        onSetupFeeUpdated={(data) => {
+          setSelectedApp((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  setupFeePaid: data.setupFeePaid,
+                  setupFeeAmount: data.setupFeeAmount,
+                  setupPaidAt: data.setupPaidAt,
+                  setupStatus: data.setupStatus,
+                  resolvedSetupFeePaid: data.resolvedSetupFeePaid,
+                  resolvedSetupFeeAmount: data.resolvedSetupFeeAmount,
+                }
+              : prev
+          )
+          setApplications((prev) =>
+            prev.map((a) =>
+              selectedApp && a._id === selectedApp._id
+                ? {
+                    ...a,
+                    setupFeePaid: data.setupFeePaid,
+                    setupFeeAmount: data.setupFeeAmount,
+                    setupPaidAt: data.setupPaidAt,
+                    setupStatus: data.setupStatus,
+                    resolvedSetupFeePaid: data.resolvedSetupFeePaid,
+                    resolvedSetupFeeAmount: data.resolvedSetupFeeAmount,
+                  }
+                : a
+            )
+          )
+          window.dispatchEvent(new CustomEvent('pgx_super_analytics_refresh'))
         }}
         onGatewaySaved={(savedData) => {
           setSelectedApp((prev) =>

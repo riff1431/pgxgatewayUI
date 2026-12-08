@@ -259,6 +259,11 @@ export interface ApplicationItem {
     rejectionReason?: string
   }
   setupStatus?: string
+  setupFeePaid?: boolean
+  setupFeeAmount?: number
+  setupPaidAt?: string | null
+  resolvedSetupFeePaid?: boolean
+  resolvedSetupFeeAmount?: number
   websiteDomain?: string
   gitRepoUrl?: string
   hostingProvider?: string
@@ -502,6 +507,8 @@ export interface SuperAdminAnalytics {
   approvedMerchants: number
   platformFeeRate: number
   totalSetupFees?: number
+  paidSetupMerchantsCount?: number
+  activeSubscriptionsCount?: number
   totalMonthlyRecurring?: number
   totalPlatformRevenue?: number
   resellers?: Array<{
@@ -631,6 +638,44 @@ export const adminApi = {
       method: 'PATCH',
       body: JSON.stringify({ hideOfferAndLedger }),
     })
+  },
+
+  updateMerchantSetupFeeStatus: async (
+    id: string,
+    payload: { paid: boolean; amount?: number }
+  ) => {
+    return adminRequest<{
+      _id: string
+      refId?: string
+      setupFeePaid: boolean
+      setupFeeAmount: number
+      setupPaidAt: string | null
+      setupStatus: string
+      resolvedSetupFeePaid: boolean
+      resolvedSetupFeeAmount: number
+    }>(`/admin/applications/${id}/setup-fee-status`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  generateAdminSetupFeeLink: async (
+    id: string,
+    payload: { amount: number; includeStripeFee?: boolean }
+  ) => {
+    return adminRequest<never>(`/admin/applications/${id}/setup-fee-link`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }) as Promise<{
+      success: boolean
+      checkoutUrl: string
+      sessionId: string
+      baseAmount: number
+      amount: number
+      surcharge: number
+      bridgeUsed: string
+      message?: string
+    }>
   },
 
   extendMerchantTrial: async (id: string, hours = 24) => {
