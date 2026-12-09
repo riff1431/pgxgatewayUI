@@ -39,6 +39,7 @@ import {
 } from '@/lib/adminApi'
 import type { KycDocumentItem } from './DocumentViewerModal'
 import MerchantGatewayConfigCard, { type MerchantGatewayConfigCardHandle } from './MerchantGatewayConfigCard'
+import MerchantPayoutStatementModal from './MerchantPayoutStatementModal'
 
 // Helper function to format timestamp in Eastern Time (ET / EST / EDT)
 function formatEasternTime(dateInput?: string | Date | null): string {
@@ -224,6 +225,7 @@ export default function ApplicationReviewModal({
 
   // Disburse Daily Payout / Settlement State
   const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false)
+  const [isDueStatementOpen, setIsDueStatementOpen] = useState(false)
   const [payoutAmount, setPayoutAmount] = useState('')
   const [payoutMethod, setPayoutMethod] = useState<'crypto_usdc' | 'bank_swift'>('crypto_usdc')
   const [payoutSourcePool, setPayoutSourcePool] = useState<PayoutSourcePool>('general')
@@ -1914,6 +1916,17 @@ export default function ApplicationReviewModal({
                 <button
                   type="button"
                   disabled={reviewLoading}
+                  onClick={() => setIsDueStatementOpen(true)}
+                  className="w-full sm:w-auto px-4 py-2 rounded-xl bg-indigo-500/15 border border-indigo-400/60 text-indigo-200 hover:bg-indigo-500/25 font-bold text-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap"
+                  title="Open full-screen Pay Due / Overdue breakdown & download PDF invoice"
+                >
+                  <FileText className="h-3.5 w-3.5 shrink-0" />
+                  <span>Due Statement / PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={reviewLoading}
                   onClick={() => {
                     const pref = app.payoutSettings?.preferredMethod || 'crypto_usdc'
                     setPayoutMethod(pref)
@@ -2424,6 +2437,15 @@ export default function ApplicationReviewModal({
             </div>
           </div>
         )}
+
+      {/* Full-Screen Isolated Merchant Payout Statement Modal */}
+      <MerchantPayoutStatementModal
+        isOpen={isDueStatementOpen}
+        onClose={() => setIsDueStatementOpen(false)}
+        lookupMerchantId={app._id}
+        lookupMerchantName={app.legalName || app.fullName}
+        lookupMerchantRefId={app.refId}
+      />
 
       </div>
     </div>

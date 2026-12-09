@@ -12,6 +12,8 @@ import {
   DollarSign,
   Send,
   Wallet,
+  Download,
+  Maximize2,
 } from 'lucide-react'
 import {
   adminApi,
@@ -20,6 +22,8 @@ import {
   type PaymentDueLedgerResponse,
   type PaymentDueMerchantGroup,
 } from '@/lib/adminApi'
+import { downloadMerchantPayoutStatementPdf } from '@/lib/payoutStatementPdf'
+import MerchantPayoutStatementModal from './MerchantPayoutStatementModal'
 
 interface PaymentDueTabProps {
   onShowToast: (title: string, desc: string, type?: 'success' | 'error') => void
@@ -42,6 +46,14 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
   const [forecastDays, setForecastDays] = useState<7 | 30>(7)
   const [expandedMerchants, setExpandedMerchants] = useState<Record<string, boolean>>({})
   const [payingMerchantId, setPayingMerchantId] = useState<string | null>(null)
+  const [statementTarget, setStatementTarget] = useState<{
+    merchant?: PaymentDueMerchantGroup
+    lookupMerchantId?: string
+    lookupMerchantName?: string
+    lookupMerchantRefId?: string
+    scopeTitle: string
+    scopeTag: 'overdue' | 'today' | 'scheduled'
+  } | null>(null)
   const [pending2FABatch, setPending2FABatch] = useState<{
     merchantId: string
     batchId: string
@@ -445,10 +457,28 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                       return (
                         <tr key={item.merchantId} className="hover:bg-slate-800/30">
                           <td className="px-4 py-3">
-                            <div className="font-bold text-white">{item.merchantName}</div>
-                            <div className="text-[10px] font-mono text-fuchsia-300">
-                              {item.merchantRefId}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStatementTarget({
+                                  lookupMerchantId: item.merchantId,
+                                  lookupMerchantName: item.merchantName,
+                                  lookupMerchantRefId: item.merchantRefId,
+                                  scopeTitle: 'Overdue & Upcoming Payout Statement',
+                                  scopeTag: 'overdue',
+                                })
+                              }
+                              className="text-left group cursor-pointer"
+                              title="Open full-screen Payout Statement & PDF"
+                            >
+                              <div className="font-bold text-white group-hover:text-cyan-300 transition-colors flex items-center gap-1.5">
+                                <span>{item.merchantName}</span>
+                                <Maximize2 className="h-3 w-3 text-cyan-400 opacity-60 group-hover:opacity-100" />
+                              </div>
+                              <div className="text-[10px] font-mono text-fuchsia-300">
+                                {item.merchantRefId}
+                              </div>
+                            </button>
                           </td>
                           <td className="px-4 py-3 font-mono text-slate-300">
                             {new Date(item.liveSince).toLocaleDateString()}
@@ -751,7 +781,43 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                       )}
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-white text-sm truncate">{m.merchantName}</span>
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setStatementTarget({
+                                merchant: m,
+                                scopeTitle: activeTitle,
+                                scopeTag:
+                                  selectedView === 'overdue'
+                                    ? 'overdue'
+                                    : selectedView === data?.todayDate
+                                      ? 'today'
+                                      : 'scheduled',
+                              })
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setStatementTarget({
+                                  merchant: m,
+                                  scopeTitle: activeTitle,
+                                  scopeTag:
+                                    selectedView === 'overdue'
+                                      ? 'overdue'
+                                      : selectedView === data?.todayDate
+                                        ? 'today'
+                                        : 'scheduled',
+                                })
+                              }
+                            }}
+                            className="font-bold text-white hover:text-cyan-300 underline decoration-cyan-500/40 underline-offset-4 text-sm truncate cursor-pointer"
+                            title="Open isolated full-screen view for clean screenshot & PDF"
+                          >
+                            {m.merchantName}
+                          </span>
                           <span className="font-mono px-2 py-0.5 rounded bg-purple-500/10 border border-fuchsia-400/40 text-fuchsia-300 text-[10px] font-semibold">
                             {m.merchantRefId}
                           </span>
@@ -774,13 +840,58 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                       </div>
                     </button>
 
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 sm:gap-3 flex-wrap shrink-0">
                       <div className="text-right">
                         <div className="text-[10px] text-slate-400 uppercase font-bold">Total Owed</div>
                         <div className="text-base font-black font-mono text-emerald-400">
                           ${m.totalDue.toFixed(2)}
                         </div>
                       </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStatementTarget({
+                              merchant: m,
+                              scopeTitle: activeTitle,
+                              scopeTag:
+                                selectedView === 'overdue'
+                                  ? 'overdue'
+                                  : selectedView === data?.todayDate
+                                    ? 'today'
+                                    : 'scheduled',
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-indigo-500/15 border border-indigo-400/50 text-indigo-200 hover:bg-indigo-500/25 text-xs font-bold cursor-pointer transition-all"
+                          title="Open isolated full-screen breakdown for screenshot"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5" />
+                          <span>Full View</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const filename = await downloadMerchantPayoutStatementPdf({
+                              merchant: m,
+                              scopeTitle: activeTitle,
+                              scopeTag:
+                                selectedView === 'overdue'
+                                  ? 'overdue'
+                                  : selectedView === data?.todayDate
+                                    ? 'today'
+                                    : 'scheduled',
+                            })
+                            onShowToast('Statement Downloaded', `Saved ${filename}`, 'success')
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-800/90 border border-slate-600 text-slate-200 hover:bg-slate-700 text-xs font-bold cursor-pointer transition-all"
+                          title="Download PDF Invoice / Statement for this merchant"
+                        >
+                          <Download className="h-3.5 w-3.5 text-cyan-400" />
+                          <span className="hidden sm:inline">PDF</span>
+                        </button>
+                      </div>
+
                       {(selectedView === data?.todayDate || selectedView === 'overdue') && (
                         <div className="flex items-center gap-2 flex-wrap">
                           {m.preferredMethod === 'crypto_usdc' && m.payoutDestination && (
@@ -900,6 +1011,18 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
       </div>
       </>
       )}
+      {/* Full-Screen Isolated Merchant Payout Statement Modal */}
+      <MerchantPayoutStatementModal
+        isOpen={Boolean(statementTarget)}
+        onClose={() => setStatementTarget(null)}
+        initialGroup={statementTarget?.merchant || null}
+        initialScopeTitle={statementTarget?.scopeTitle}
+        initialScopeTag={statementTarget?.scopeTag}
+        ledgerData={statementTarget?.merchant ? data : null}
+        lookupMerchantId={statementTarget?.lookupMerchantId}
+        lookupMerchantName={statementTarget?.lookupMerchantName}
+        lookupMerchantRefId={statementTarget?.lookupMerchantRefId}
+      />
     </div>
   )
 }
