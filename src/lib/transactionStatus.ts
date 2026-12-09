@@ -35,6 +35,7 @@ export function classifyFailedTransaction(txn: TransactionStatusInput): FailureS
   }
 
   if (
+    !/(expired_card|card has expired)/.test(combined) &&
     /(expired|incomplete|abandon|authentication_incomplete|requires_action|not completed|canceled|cancelled)/.test(
       combined
     )
