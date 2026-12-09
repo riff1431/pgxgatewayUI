@@ -205,11 +205,12 @@ export default function UnderwritingDesk({
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
+      const hasSearch = Boolean(searchQuery.trim())
       const [appsRes, statsRes] = await Promise.all([
         adminApi.getApplications({
-          status: statusFilter !== 'all' ? statusFilter : undefined,
-          search: searchQuery || undefined,
-          unreadOnly: unreadOnlyFilter || undefined,
+          status: !hasSearch && statusFilter !== 'all' ? statusFilter : undefined,
+          search: searchQuery.trim() || undefined,
+          unreadOnly: !hasSearch && unreadOnlyFilter ? true : undefined,
           resellerId: tenantFilter !== 'all' ? tenantFilter : undefined,
           page: pageSize === 'all' ? 1 : page,
           limit: pageSize,
@@ -849,15 +850,30 @@ export default function UnderwritingDesk({
             Application Views ({withoutLiveCount} active queue + {liveCount} live = {stats.totalMerchants} total)
           </div>
           {/* Search */}
-          <div className="relative w-full sm:w-80 shrink-0 min-w-0">
+          <div className="relative w-full sm:w-96 shrink-0 min-w-0">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search company, email, name..."
-              className="w-full rounded-xl border border-slate-700/60 bg-[#060c24] pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+              placeholder="Search name, company, email, phone, Telegram, WhatsApp..."
+              className="w-full rounded-xl border border-slate-700/60 bg-[#060c24] pl-9 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-2 text-slate-400 hover:text-white text-xs font-bold cursor-pointer"
+                title="Clear search"
+              >
+                ×
+              </button>
+            )}
+            {searchQuery.trim() && (
+              <div className="mt-1 text-[10px] text-amber-300 font-medium">
+                Searching across all merchant statuses (Live, Trial, Pending, Rejected)
+              </div>
+            )}
           </div>
         </div>
 

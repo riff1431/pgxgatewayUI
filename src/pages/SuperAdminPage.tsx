@@ -632,12 +632,17 @@ Status: ${reseller.status.toUpperCase()}`
   }, [resellersPageSize])
 
   const filteredRoutingMerchants = superMerchants.filter((m) => {
-    if (!merchantSearch) return true
-    const q = merchantSearch.toLowerCase()
+    if (!merchantSearch.trim()) return true
+    const q = merchantSearch.trim().toLowerCase()
+    const qNoAt = q.replace(/^@+/, '')
     return (
       m.legalName?.toLowerCase().includes(q) ||
       m.fullName?.toLowerCase().includes(q) ||
       m.businessEmail?.toLowerCase().includes(q) ||
+      m.phone?.toLowerCase().includes(q) ||
+      m.whatsapp?.toLowerCase().includes(q) ||
+      (qNoAt && m.telegram?.toLowerCase().replace(/^@+/, '').includes(qNoAt)) ||
+      m.refId?.toLowerCase().includes(q) ||
       m.resellerId?.toLowerCase().includes(q)
     )
   })
@@ -1145,7 +1150,7 @@ Status: ${reseller.status.toUpperCase()}`
                   type="text"
                   value={merchantSearch}
                   onChange={(e) => setMerchantSearch(e.target.value)}
-                  placeholder="Search business, email..."
+                  placeholder="Search name, company, email, phone, Telegram..."
                   className="w-full pl-9 pr-3.5 py-2 rounded-xl bg-slate-950/80 border border-amber-500/30 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 transition-all"
                 />
               </div>
