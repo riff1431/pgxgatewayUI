@@ -39,6 +39,7 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
     { id: 'ARXO', label: 'Arxopay Partner (ARXO)' },
   ])
   const [selectedView, setSelectedView] = useState<string>('today') // 'overdue' | YYYY-MM-DD
+  const [forecastDays, setForecastDays] = useState<7 | 30>(7)
   const [expandedMerchants, setExpandedMerchants] = useState<Record<string, boolean>>({})
   const [payingMerchantId, setPayingMerchantId] = useState<string | null>(null)
   const [pending2FABatch, setPending2FABatch] = useState<{
@@ -76,7 +77,7 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
       const [platformRes, clientsRes] = await Promise.all([
         adminApi.getPaymentDueLedger({
           resellerId: tenantFilter,
-          days: 7,
+          days: forecastDays,
         }),
         adminApi.getClientsDueLedger({
           resellerId: tenantFilter,
@@ -103,7 +104,7 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
     } finally {
       setLoading(false)
     }
-  }, [tenantFilter, onShowToast])
+  }, [tenantFilter, forecastDays, onShowToast])
 
   const handleToggleWaive = async (item: ClientsDueMerchantItem) => {
     setClientActionId(item.merchantId)
@@ -588,29 +589,64 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
           </div>
         </div>
 
-        {/* 7-Day Weekly Forecast Total */}
+        {/* 7-Day Weekly / 30-Day Monthly Forecast Total */}
         <div className="rounded-2xl p-5 bg-[#060b20]/90 border border-cyan-500/35 flex flex-col justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
-            <DollarSign className="h-4 w-4" />
-            <span>7-Day Weekly Forecast</span>
+          <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-cyan-300">
+            <div className="flex items-center gap-2">
+              <DollarSign className="h-4 w-4" />
+              <span>{forecastDays === 30 ? '30-Day Monthly Forecast' : '7-Day Weekly Forecast'}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setForecastDays((d) => (d === 7 ? 30 : 7))}
+              className="px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/50 text-[10px] font-bold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+            >
+              {forecastDays === 7 ? 'Monthly View' : 'Week View'}
+            </button>
           </div>
           <div className="text-2xl sm:text-3xl font-black text-white font-mono my-1">
             ${(data?.summary.weekTotal ?? 0).toFixed(2)}
           </div>
           <div className="text-xs text-slate-400">
-            Total payouts &amp; rolling reserves maturing over the next 7 days so you can prepare funds.
+            Total payouts &amp; rolling reserves maturing over the next {forecastDays} days so you can prepare funds.
           </div>
         </div>
       </div>
 
-      {/* 7-Day Calendar / Forecast Strip */}
+      {/* Weekly / Monthly Calendar / Forecast Strip */}
       <div className="rounded-2xl bg-[#060b20]/90 border border-cyan-500/30 p-4 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
             <CalendarDays className="h-4 w-4 text-cyan-400" />
             <span>Daily Payout Calendar (Click any day to inspect)</span>
           </div>
-          <span className="text-[11px] text-slate-400">UTC Settlement Schedule</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-[#050a20] border border-cyan-500/30 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setForecastDays(7)}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  forecastDays === 7
+                    ? 'bg-cyan-500 text-slate-950 font-black'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Week View (7d)
+              </button>
+              <button
+                type="button"
+                onClick={() => setForecastDays(30)}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  forecastDays === 30
+                    ? 'bg-cyan-500 text-slate-950 font-black'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Monthly View (30d)
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-400">UTC Settlement Schedule</span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
