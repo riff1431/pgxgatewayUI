@@ -99,7 +99,7 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
   const pageH = doc.internal.pageSize.getHeight()
-  const marginX = 32
+  const marginX = 24
 
   const totals = summarizeItems(merchant.items)
   const docNumber = `STMT-${merchant.merchantRefId}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`
@@ -267,26 +267,31 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
   let tableStartY = kpiY + boxH + 16
 
   if (bridgeSummary.length > 0) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(7.5)
-    doc.setTextColor(71, 85, 105)
     const summaryText = bridgeSummary
       .map((b) => `${b.bridgeLabel}: ${formatMoney(b.dueTotal)} (${b.itemCount})`)
-      .join('   |   ')
-    doc.text(`BY GATEWAY / BRIDGE:  ${summaryText}`, marginX, tableStartY + 4, {
-      maxWidth: pageW - marginX * 2,
-    })
-    tableStartY += 22
+      .join('   •   ')
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(8.2)
+    const wrappedSummary = doc.splitTextToSize(
+      `BY GATEWAY / BRIDGE:  ${summaryText}`,
+      pageW - marginX * 2 - 20
+    ) as string[]
+    const summaryBoxH = wrappedSummary.length * 11.5 + 14
+    doc.setFillColor(241, 245, 249)
+    doc.setDrawColor(203, 213, 225)
+    doc.roundedRect(marginX, tableStartY, pageW - marginX * 2, summaryBoxH, 5, 5, 'FD')
+    doc.setTextColor(30, 41, 59)
+    doc.text(wrappedSummary, marginX + 10, tableStartY + 14)
+    tableStartY += summaryBoxH + 10
   }
 
-  const tableRows = merchant.items.map((item, index) => {
+  const tableRows = merchant.items.map((item) => {
     const releaseLabel =
       item.kind === 'hold_release'
         ? `${item.holdDays ?? 14}d Hold`
         : `${item.reserveRate ?? 10}% Res.`
     const bridgeInfo = resolveItemBridgeInfo(item)
     return [
-      String(index + 1),
       item.transactionId,
       item.orderId || item.customerEmail || 'Direct Payment',
       bridgeInfo.label,
@@ -303,9 +308,10 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
 
   autoTable(doc, {
     startY: tableStartY,
-    margin: { left: marginX, right: marginX, bottom: 48 },
+    margin: { left: marginX, right: marginX, bottom: 44 },
+    rowPageBreak: 'avoid',
+    showFoot: 'lastPage',
     head: [[
-      '#',
       'Transaction ID',
       'Order / Customer',
       'Gateway / Bridge',
@@ -314,11 +320,10 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
       'Gross',
       'Fees',
       'Reserve',
-      'Due',
+      'Net Due',
     ]],
     body: tableRows,
     foot: [[
-      '',
       'TOTAL',
       `${merchant.items.length} item(s)`,
       '',
@@ -331,50 +336,54 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
     ]],
     theme: 'grid',
     styles: {
-      fontSize: 6.8,
-      cellPadding: 4,
-      textColor: [30, 41, 59],
+      fontSize: 7.8,
+      cellPadding: 5,
+      textColor: [15, 23, 42],
       lineColor: [226, 232, 240],
       lineWidth: 0.5,
       overflow: 'linebreak',
+      valign: 'middle',
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
     },
     headStyles: {
       fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 6.8,
+      fontSize: 7.8,
     },
     footStyles: {
       fillColor: [236, 253, 245],
       textColor: [6, 95, 70],
       fontStyle: 'bold',
-      fontSize: 7,
+      fontSize: 8,
     },
     columnStyles: {
-      0: { cellWidth: 18, halign: 'center' },
-      1: { cellWidth: 88, font: 'courier', fontSize: 6.4 },
-      2: { cellWidth: 68 },
-      3: { cellWidth: 82 },
-      4: { cellWidth: 46, halign: 'center' },
-      5: { cellWidth: 40 },
+      0: { cellWidth: 98, font: 'courier', fontSize: 7.2 },
+      1: { cellWidth: 76 },
+      2: { cellWidth: 88 },
+      3: { cellWidth: 49, halign: 'center' },
+      4: { cellWidth: 41 },
+      5: { cellWidth: 49, halign: 'right' },
       6: { cellWidth: 46, halign: 'right' },
-      7: { cellWidth: 44, halign: 'right' },
-      8: { cellWidth: 45, halign: 'right' },
-      9: { cellWidth: 50, halign: 'right', fontStyle: 'bold' },
-    },
-    didDrawPage: () => {
-      const pageCount = doc.getNumberOfPages()
-      const currentPage = doc.getCurrentPageInfo().pageNumber
-      doc.setFontSize(7.5)
-      doc.setTextColor(148, 163, 184)
-      doc.text(
-        `${brand} Settlement Desk · Confidential Merchant Statement (${merchant.merchantRefId})`,
-        marginX,
-        pageH - 22
-      )
-      doc.text(`Page ${currentPage} of ${pageCount}`, pageW - marginX, pageH - 22, { align: 'right' })
+      7: { cellWidth: 47, halign: 'right' },
+      8: { cellWidth: 51, halign: 'right', fontStyle: 'bold' },
     },
   })
+
+  const totalPages = doc.getNumberOfPages()
+  for (let p = 1; p <= totalPages; p++) {
+    doc.setPage(p)
+    doc.setFontSize(7.5)
+    doc.setTextColor(148, 163, 184)
+    doc.text(
+      `${brand} Settlement Desk · Confidential Merchant Statement (${merchant.merchantRefId})`,
+      marginX,
+      pageH - 22
+    )
+    doc.text(`Page ${p} of ${totalPages}`, pageW - marginX, pageH - 22, { align: 'right' })
+  }
 
   const safeRef = (merchant.merchantRefId || 'MERCHANT').replace(/[^A-Za-z0-9_-]/g, '_')
   const safeScope = scopeTag.toUpperCase()
