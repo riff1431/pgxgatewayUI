@@ -16,7 +16,11 @@ import {
   type PaymentDueMerchantGroup,
   type PaymentDueTrancheItem,
 } from '@/lib/adminApi'
-import { downloadMerchantPayoutStatementPdf } from '@/lib/payoutStatementPdf'
+import {
+  downloadMerchantPayoutStatementPdf,
+  resolveItemBridgeInfo,
+  summarizeDueByBridge,
+} from '@/lib/payoutStatementPdf'
 import { useBranding } from '@/context/BrandingContext'
 
 export interface StatementScopeOption {
@@ -217,6 +221,11 @@ export default function MerchantPayoutStatementModal({
     }
     return { gross, fees, reserve }
   }, [activeScope])
+
+  const bridgeSummary = useMemo(
+    () => summarizeDueByBridge(activeScope?.group.items || []),
+    [activeScope]
+  )
 
   if (!isOpen) return null
 
@@ -454,6 +463,34 @@ export default function MerchantPayoutStatementModal({
                   </span>
                 </div>
               </div>
+
+              {/* Bridge / Gateway Breakdown Strip */}
+              {bridgeSummary.length > 0 && (
+                <div className="pt-1 space-y-1.5">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                    Breakdown by Payment Bridge / Gateway
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {bridgeSummary.map((b) => {
+                      const isLegacy = b.bridgeCode === 'legacy_stripe' || b.bridgeCode === 'legacy_ecom_1'
+                      return (
+                        <div
+                          key={b.bridgeCode}
+                          className={`px-3 py-1.5 rounded-xl border text-xs flex items-center gap-2 ${
+                            isLegacy
+                              ? 'bg-amber-500/10 border-amber-400/40 text-amber-200'
+                              : 'bg-cyan-500/10 border-cyan-400/35 text-cyan-200'
+                          }`}
+                        >
+                          <span className="font-bold">{b.bridgeLabel}</span>
+                          <span className="text-[10px] opacity-80">({b.itemCount} item{b.itemCount === 1 ? '' : 's'})</span>
+                          <span className="font-mono font-black text-white">${b.dueTotal.toFixed(2)}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Itemized Breakdown — Zero-Clipping Mobile Cards + Desktop Table */}
@@ -466,32 +503,47 @@ export default function MerchantPayoutStatementModal({
 
               {/* Mobile Friendly Card List (Zero Horizontal Clipping on Phone Screenshots) */}
               <div className="space-y-2.5 md:hidden">
-                {activeGroup.items.map((item, idx) => (
-                  <div
-                    key={`${item.transactionId}-${item.kind}-${idx}`}
-                    className="p-3.5 rounded-2xl bg-[#04091b] border border-slate-800 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-mono text-xs font-bold text-cyan-300 break-all">
-                          {item.transactionId}
+                {activeGroup.items.map((item, idx) => {
+                  const bridgeInfo = resolveItemBridgeInfo(item)
+                  const isLegacy = bridgeInfo.code === 'legacy_stripe' || bridgeInfo.code === 'legacy_ecom_1'
+                  return (
+                    <div
+                      key={`${item.transactionId}-${item.kind}-${idx}`}
+                      className="p-3.5 rounded-2xl bg-[#04091b] border border-slate-800 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono text-xs font-bold text-cyan-300 break-all">
+                            {item.transactionId}
+                          </div>
+                          <div className="text-[11px] text-slate-300 mt-0.5 break-all">
+                            {item.orderId || item.customerEmail || 'Direct Payment'}
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                                isLegacy
+                                  ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+                                  : 'bg-slate-800 border-slate-600 text-slate-200'
+                              }`}
+                            >
+                              {bridgeInfo.label}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-500">{item.dueDate}</span>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 break-all">
-                          {item.orderId || item.customerEmail || 'Direct Payment'}
-                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                            item.kind === 'hold_release'
+                              ? 'bg-cyan-500/15 border border-cyan-500/35 text-cyan-300'
+                              : 'bg-fuchsia-500/15 border border-fuchsia-500/35 text-fuchsia-300'
+                          }`}
+                        >
+                          {item.kind === 'hold_release'
+                            ? `${item.holdDays ?? 14}d Hold`
+                            : `${item.reserveRate ?? 10}% Reserve`}
+                        </span>
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
-                          item.kind === 'hold_release'
-                            ? 'bg-cyan-500/15 border border-cyan-500/35 text-cyan-300'
-                            : 'bg-fuchsia-500/15 border border-fuchsia-500/35 text-fuchsia-300'
-                        }`}
-                      >
-                        {item.kind === 'hold_release'
-                          ? `${item.holdDays ?? 14}d Hold`
-                          : `${item.reserveRate ?? 10}% Reserve`}
-                      </span>
-                    </div>
 
                     <div className="grid grid-cols-4 gap-1.5 pt-2 border-t border-slate-800/80 text-[11px]">
                       <div>
@@ -522,7 +574,8 @@ export default function MerchantPayoutStatementModal({
                       </div>
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
 
               {/* Desktop Full Table */}
@@ -532,6 +585,7 @@ export default function MerchantPayoutStatementModal({
                     <tr className="border-b border-cyan-500/20 text-[10px] uppercase tracking-wider text-slate-400 bg-[#050c24]">
                       <th className="py-2.5 px-3">Transaction ID</th>
                       <th className="py-2.5 px-3">Order / Customer</th>
+                      <th className="py-2.5 px-3">Gateway / Bridge</th>
                       <th className="py-2.5 px-3">Due Date</th>
                       <th className="py-2.5 px-3">Release Type</th>
                       <th className="py-2.5 px-3 text-right">Gross</th>
@@ -541,11 +595,25 @@ export default function MerchantPayoutStatementModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800/80">
-                    {activeGroup.items.map((item, idx) => (
+                    {activeGroup.items.map((item, idx) => {
+                      const bridgeInfo = resolveItemBridgeInfo(item)
+                      const isLegacy = bridgeInfo.code === 'legacy_stripe' || bridgeInfo.code === 'legacy_ecom_1'
+                      return (
                       <tr key={`${item.transactionId}-${item.kind}-${idx}`} className="hover:bg-slate-900/40">
                         <td className="py-2.5 px-3 font-mono text-cyan-300">{item.transactionId}</td>
-                        <td className="py-2.5 px-3 text-slate-200 max-w-[200px] truncate">
+                        <td className="py-2.5 px-3 text-slate-200 max-w-[180px] truncate">
                           {item.orderId || item.customerEmail || 'Direct Payment'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${
+                              isLegacy
+                                ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+                                : 'bg-slate-800 border-slate-600 text-slate-200'
+                            }`}
+                          >
+                            {bridgeInfo.label}
+                          </span>
                         </td>
                         <td className="py-2.5 px-3 font-mono text-slate-400">{item.dueDate || '-'}</td>
                         <td className="py-2.5 px-3">
@@ -574,7 +642,8 @@ export default function MerchantPayoutStatementModal({
                           ${item.remainingDueAmount.toFixed(2)}
                         </td>
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>

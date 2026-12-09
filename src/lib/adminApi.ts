@@ -504,6 +504,8 @@ export interface PaymentDueTrancheItem {
   remainingDueAmount: number
   holdDays?: number
   reserveRate?: number
+  bridgeCode?: string
+  bridgeLabel?: string
 }
 
 export interface PaymentDueMerchantGroup {

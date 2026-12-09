@@ -22,7 +22,11 @@ import {
   type PaymentDueLedgerResponse,
   type PaymentDueMerchantGroup,
 } from '@/lib/adminApi'
-import { downloadMerchantPayoutStatementPdf } from '@/lib/payoutStatementPdf'
+import {
+  downloadMerchantPayoutStatementPdf,
+  resolveItemBridgeInfo,
+  summarizeDueByBridge,
+} from '@/lib/payoutStatementPdf'
 import MerchantPayoutStatementModal from './MerchantPayoutStatementModal'
 
 interface PaymentDueTabProps {
@@ -954,12 +958,41 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                   )}
 
                   {isExpanded && (
-                    <div className="px-5 pb-4 pt-1 bg-[#04091b] overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse min-w-[680px]">
+                    <div className="px-5 pb-4 pt-2 bg-[#04091b] space-y-3 overflow-x-auto">
+                      {(() => {
+                        const bridgeSummary = summarizeDueByBridge(m.items)
+                        if (bridgeSummary.length === 0) return null
+                        return (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                              By Gateway:
+                            </span>
+                            {bridgeSummary.map((b) => {
+                              const isLegacy = b.bridgeCode === 'legacy_stripe' || b.bridgeCode === 'legacy_ecom_1'
+                              return (
+                                <span
+                                  key={b.bridgeCode}
+                                  className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 ${
+                                    isLegacy
+                                      ? 'bg-amber-500/10 border-amber-400/40 text-amber-200'
+                                      : 'bg-slate-800/80 border-slate-700 text-slate-200'
+                                  }`}
+                                >
+                                  <span>{b.bridgeLabel}:</span>
+                                  <span className="font-mono text-white">${b.dueTotal.toFixed(2)}</span>
+                                  <span className="opacity-70">({b.itemCount})</span>
+                                </span>
+                              )
+                            })}
+                          </div>
+                        )
+                      })()}
+                      <table className="w-full text-left text-xs border-collapse min-w-[780px]">
                         <thead>
                           <tr className="border-b border-cyan-500/20 text-[10px] uppercase tracking-wider text-slate-400">
                             <th className="py-2 pr-3">Transaction ID</th>
                             <th className="py-2 pr-3">Order / Customer</th>
+                            <th className="py-2 pr-3">Gateway / Bridge</th>
                             <th className="py-2 pr-3">Release Type</th>
                             <th className="py-2 pr-3 text-right">Gross</th>
                             <th className="py-2 pr-3 text-right">Fees</th>
@@ -968,11 +1001,25 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/70">
-                          {m.items.map((item, idx) => (
+                          {m.items.map((item, idx) => {
+                            const bridgeInfo = resolveItemBridgeInfo(item)
+                            const isLegacy = bridgeInfo.code === 'legacy_stripe' || bridgeInfo.code === 'legacy_ecom_1'
+                            return (
                             <tr key={`${item.transactionId}-${item.kind}-${idx}`}>
                               <td className="py-2 pr-3 font-mono text-cyan-300">{item.transactionId}</td>
                               <td className="py-2 pr-3 text-slate-300">
                                 {item.orderId || item.customerEmail || 'Direct Payment'}
+                              </td>
+                              <td className="py-2 pr-3">
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${
+                                    isLegacy
+                                      ? 'bg-amber-500/15 border-amber-400/40 text-amber-300'
+                                      : 'bg-slate-800 border-slate-600 text-slate-200'
+                                  }`}
+                                >
+                                  {bridgeInfo.label}
+                                </span>
                               </td>
                               <td className="py-2 pr-3">
                                 {item.kind === 'hold_release' ? (
@@ -998,7 +1045,8 @@ export default function PaymentDueTab({ onShowToast }: PaymentDueTabProps) {
                                 ${item.remainingDueAmount.toFixed(2)}
                               </td>
                             </tr>
-                          ))}
+                            )
+                          })}
                         </tbody>
                       </table>
                     </div>

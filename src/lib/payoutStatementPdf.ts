@@ -15,6 +15,45 @@ function formatMoney(val: number): string {
   })}`
 }
 
+export interface BridgeBreakdownRow {
+  bridgeCode: string
+  bridgeLabel: string
+  itemCount: number
+  dueTotal: number
+  grossTotal: number
+}
+
+export function resolveItemBridgeInfo(item: PaymentDueTrancheItem): { code: string; label: string } {
+  if (item.bridgeLabel && item.bridgeCode) {
+    return { code: item.bridgeCode, label: item.bridgeLabel }
+  }
+  if (item.transactionId?.startsWith('TXN_PGX_')) {
+    return { code: 'legacy_stripe', label: 'Original Stripe (Direct)' }
+  }
+  return { code: 'legacy_ecom_1', label: 'Early E-Com / Bridge #1' }
+}
+
+export function summarizeDueByBridge(items: PaymentDueTrancheItem[]): BridgeBreakdownRow[] {
+  const map = new Map<string, BridgeBreakdownRow>()
+  for (const item of items) {
+    const { code, label } = resolveItemBridgeInfo(item)
+    const cur = map.get(code) || {
+      bridgeCode: code,
+      bridgeLabel: label,
+      itemCount: 0,
+      dueTotal: 0,
+      grossTotal: 0,
+    }
+    cur.itemCount += 1
+    cur.dueTotal = Math.round((cur.dueTotal + Number(item.remainingDueAmount || 0)) * 100) / 100
+    if (item.kind === 'hold_release') {
+      cur.grossTotal = Math.round((cur.grossTotal + Number(item.grossAmount || 0)) * 100) / 100
+    }
+    map.set(code, cur)
+  }
+  return Array.from(map.values()).sort((a, b) => b.dueTotal - a.dueTotal)
+}
+
 function summarizeItems(items: PaymentDueTrancheItem[]) {
   let grossTotal = 0
   let feeTotal = 0
@@ -223,16 +262,34 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
     doc.text(k.value, bx + 10, kpiY + 38)
   })
 
-  // Itemized Breakdown Table
+  // Itemized Breakdown Table (with Gateway / Bridge Summary)
+  const bridgeSummary = summarizeDueByBridge(merchant.items)
+  let tableStartY = kpiY + boxH + 16
+
+  if (bridgeSummary.length > 0) {
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(7.5)
+    doc.setTextColor(71, 85, 105)
+    const summaryText = bridgeSummary
+      .map((b) => `${b.bridgeLabel}: ${formatMoney(b.dueTotal)} (${b.itemCount})`)
+      .join('   |   ')
+    doc.text(`BY GATEWAY / BRIDGE:  ${summaryText}`, marginX, tableStartY + 4, {
+      maxWidth: pageW - marginX * 2,
+    })
+    tableStartY += 20
+  }
+
   const tableRows = merchant.items.map((item, index) => {
     const releaseLabel =
       item.kind === 'hold_release'
-        ? `${item.holdDays ?? 14}d Hold Release`
-        : `${item.reserveRate ?? 10}% Reserve Release`
+        ? `${item.holdDays ?? 14}d Hold`
+        : `${item.reserveRate ?? 10}% Res.`
+    const bridgeInfo = resolveItemBridgeInfo(item)
     return [
       String(index + 1),
       item.transactionId,
       item.orderId || item.customerEmail || 'Direct Payment',
+      bridgeInfo.label,
       item.dueDate || '-',
       releaseLabel,
       item.kind === 'hold_release' ? formatMoney(item.grossAmount) : '-',
@@ -245,24 +302,26 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
   })
 
   autoTable(doc, {
-    startY: kpiY + boxH + 16,
+    startY: tableStartY,
     margin: { left: marginX, right: marginX, bottom: 48 },
     head: [[
       '#',
       'Transaction ID',
       'Order / Customer',
+      'Gateway / Bridge',
       'Due Date',
-      'Release Type',
+      'Type',
       'Gross',
       'Fees',
       'Reserve',
-      'Amount Due',
+      'Due',
     ]],
     body: tableRows,
     foot: [[
       '',
       'TOTAL',
       `${merchant.items.length} item(s)`,
+      '',
       '',
       '',
       formatMoney(totals.grossTotal),
@@ -272,8 +331,8 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
     ]],
     theme: 'grid',
     styles: {
-      fontSize: 7.5,
-      cellPadding: 5,
+      fontSize: 7,
+      cellPadding: 4.5,
       textColor: [30, 41, 59],
       lineColor: [226, 232, 240],
       lineWidth: 0.5,
@@ -283,24 +342,25 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
       fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 7.5,
+      fontSize: 7,
     },
     footStyles: {
       fillColor: [236, 253, 245],
       textColor: [6, 95, 70],
       fontStyle: 'bold',
-      fontSize: 8,
+      fontSize: 7.5,
     },
     columnStyles: {
-      0: { cellWidth: 22, halign: 'center' },
-      1: { cellWidth: 88, font: 'courier', fontSize: 7 },
-      2: { cellWidth: 92 },
-      3: { cellWidth: 54, halign: 'center' },
-      4: { cellWidth: 70 },
-      5: { cellWidth: 46, halign: 'right' },
-      6: { cellWidth: 46, halign: 'right' },
-      7: { cellWidth: 46, halign: 'right' },
-      8: { cellWidth: 51, halign: 'right', fontStyle: 'bold' },
+      0: { cellWidth: 20, halign: 'center' },
+      1: { cellWidth: 74, font: 'courier', fontSize: 6.5 },
+      2: { cellWidth: 72 },
+      3: { cellWidth: 82 },
+      4: { cellWidth: 46, halign: 'center' },
+      5: { cellWidth: 44 },
+      6: { cellWidth: 44, halign: 'right' },
+      7: { cellWidth: 42, halign: 'right' },
+      8: { cellWidth: 43, halign: 'right' },
+      9: { cellWidth: 48, halign: 'right', fontStyle: 'bold' },
     },
     didDrawPage: () => {
       const pageCount = doc.getNumberOfPages()
