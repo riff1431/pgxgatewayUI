@@ -1514,13 +1514,13 @@ Status: ${reseller.status.toUpperCase()}`
               <div className="space-y-1.5 p-3 rounded-2xl bg-black/40 border border-amber-500/20">
                 <div className="flex justify-between items-center text-[11px]">
                   <span className="font-bold text-white">Merchant Fee Rate: {formFeeRate.toFixed(1)}%</span>
-                  <span className="text-amber-400 font-mono">Floor: 9.0% (Hardwired)</span>
+                  <span className="text-amber-400 font-mono">Floor: {formWholesalePct.toFixed(1)}%</span>
                 </div>
                 <input
                   type="range"
-                  min="9.0"
+                  min={Math.min(5.0, formWholesalePct)}
                   max="25.0"
-                  step="0.5"
+                  step="0.1"
                   value={formFeeRate}
                   onChange={(e) => setFormFeeRate(parseFloat(e.target.value))}
                   className="w-full accent-amber-400 cursor-pointer"

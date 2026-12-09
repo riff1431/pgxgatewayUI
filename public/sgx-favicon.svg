@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sgx-fav-blue" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00D2FF" />
+      <stop offset="100%" stop-color="#0055FF" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#040817" />
+  <path d="M10 18 C24 6, 52 8, 54 24 C55 31, 49 38, 42 42 C48 34, 50 26, 47 21 C43 13, 25 13, 10 18 Z" fill="url(#sgx-fav-blue)" />
+  <path d="M52 46 C38 58, 12 54, 10 40 C9 34, 14 28, 21 24 C15 31, 14 37, 17 42 C21 49, 38 49, 52 46 Z" fill="url(#sgx-fav-blue)" />
+  <text x="32" y="40" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="900" font-style="italic" font-size="22" fill="#FFFFFF">SGX</text>
+</svg>
