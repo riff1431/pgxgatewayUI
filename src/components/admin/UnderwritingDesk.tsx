@@ -1646,6 +1646,7 @@ export default function UnderwritingDesk({
                   ...prev,
                   assignedBridge: savedData.assignedBridge,
                   gatewayConfigs: savedData.gatewayConfigs,
+                  ...(savedData.offer ? { offer: savedData.offer } : {}),
                 }
               : prev
           )
@@ -1656,10 +1657,16 @@ export default function UnderwritingDesk({
                     ...a,
                     assignedBridge: savedData.assignedBridge,
                     gatewayConfigs: savedData.gatewayConfigs,
+                    ...(savedData.offer ? { offer: savedData.offer } : {}),
                   }
                 : a
             )
           )
+          if (savedData.offer) {
+            if (savedData.offer.rate) setOfferRate(savedData.offer.rate)
+            if (savedData.offer.settlement) setOfferSettlement(savedData.offer.settlement)
+            if (savedData.offer.reserve) setOfferReserve(savedData.offer.reserve)
+          }
         }}
         reviewLoading={reviewLoading}
         offerRate={offerRate}

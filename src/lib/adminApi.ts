@@ -776,6 +776,7 @@ export const adminApi = {
       merchantId: string
       assignedBridge: BridgeProfileType
       gatewayConfigs?: MerchantGatewayConfigs
+      offer?: ApplicationItem['offer']
     }>(`/admin/applications/${id}/bridge`, {
       method: 'PATCH',
       body: JSON.stringify(bodyPayload),

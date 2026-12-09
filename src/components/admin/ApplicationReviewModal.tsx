@@ -62,6 +62,18 @@ function formatEasternTime(dateInput?: string | Date | null): string {
   }
 }
 
+function parseOfferSetupFeeNumber(raw: unknown): number | null {
+  if (raw === undefined || raw === null) return null
+  const str = String(raw).trim()
+  if (!str) return null
+  const lower = str.toLowerCase()
+  if (lower.includes('free') || lower.includes('waived')) return 0
+  const cleaned = str.replace(/[^0-9.]/g, '')
+  if (!cleaned) return null
+  const num = parseFloat(cleaned)
+  return isNaN(num) || num < 0 ? null : Math.round(num * 100) / 100
+}
+
 interface ApplicationReviewModalProps {
   isOpen: boolean
   app: ApplicationItem | null
@@ -82,6 +94,7 @@ interface ApplicationReviewModalProps {
   onGatewaySaved?: (data: {
     assignedBridge: BridgeProfileType
     gatewayConfigs?: MerchantGatewayConfigs
+    offer?: ApplicationItem['offer']
   }) => void
   onVisibilitySaved?: (hideOfferAndLedger: boolean) => void
   onSetupFeeUpdated?: (data: {
@@ -256,15 +269,19 @@ export default function ApplicationReviewModal({
 
   useEffect(() => {
     if (!app) return
-    const resolvedAmt = app.resolvedSetupFeeAmount ?? app.setupFeeAmount ?? 0
-    const parsedOfferNum = parseFloat(String(app.offer?.setupFee || '').replace(/[^0-9.]/g, ''))
+    const parsedOfferNum = parseOfferSetupFeeNumber(app.offer?.setupFee)
+    const resolvedAmt = app.resolvedSetupFeeAmount ?? app.setupFeeAmount
     const defaultAmt =
-      resolvedAmt > 0
+      typeof resolvedAmt === 'number' && !isNaN(resolvedAmt) && (resolvedAmt > 0 || parsedOfferNum === 0)
         ? String(resolvedAmt)
-        : !isNaN(parsedOfferNum) && parsedOfferNum > 0
+        : parsedOfferNum !== null
           ? String(parsedOfferNum)
           : '499'
     setSetupFeeAmountDraft(defaultAmt)
+  }, [app?._id, app?.resolvedSetupFeeAmount, app?.setupFeeAmount, app?.offer?.setupFee])
+
+  useEffect(() => {
+    if (!app) return
     setMonthlyWaived(Boolean(app.subscription?.waived))
     setGeneratedSetupLink(null)
     setGeneratedSetupTotal(null)
@@ -1111,7 +1128,9 @@ export default function ApplicationReviewModal({
                       >
                         {isSetupPaid
                           ? `PAID · $${currentCounted.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                          : 'DID NOT PAY ($0)'}
+                          : numericDraft === 0
+                            ? 'WAIVED ($0) · MARK PAID'
+                            : 'DID NOT PAY ($0)'}
                       </span>
                     </div>
 
@@ -1181,7 +1200,12 @@ export default function ApplicationReviewModal({
                         </label>
                         <button
                           type="button"
-                          disabled={setupLinkGenerating}
+                          disabled={setupLinkGenerating || numericDraft < 1}
+                          title={
+                            numericDraft < 1
+                              ? 'Setup fee is $0 — click Mark Paid directly without generating a Stripe link.'
+                              : undefined
+                          }
                           onClick={() => void handleGenerateSetupLink()}
                           className="w-full px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-cyan-500 hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
@@ -1590,9 +1614,19 @@ export default function ApplicationReviewModal({
                   merchantId={app._id}
                   assignedBridge={selectedBridge}
                   gatewayConfigs={app.gatewayConfigs}
+                  onPrimaryRuleChange={(terms) => {
+                    if (terms.rate) setOfferRate(terms.rate)
+                    if (terms.settlement) setOfferSettlement(terms.settlement)
+                    if (terms.reserve) setOfferReserve(terms.reserve)
+                  }}
                   onSaved={(savedData) => {
                     setSelectedBridge(savedData.assignedBridge)
                     setEditedGatewayAppId(app._id)
+                    if (savedData.offer) {
+                      if (savedData.offer.rate) setOfferRate(savedData.offer.rate)
+                      if (savedData.offer.settlement) setOfferSettlement(savedData.offer.settlement)
+                      if (savedData.offer.reserve) setOfferReserve(savedData.offer.reserve)
+                    }
                     onGatewaySaved?.(savedData)
                   }}
                 />
@@ -1708,7 +1742,14 @@ export default function ApplicationReviewModal({
                   <input
                     type="text"
                     value={offerSetupFee}
-                    onChange={(e) => setOfferSetupFee(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setOfferSetupFee(val)
+                      const parsedVal = parseOfferSetupFeeNumber(val)
+                      if (parsedVal !== null) {
+                        setSetupFeeAmountDraft(String(parsedVal))
+                      }
+                    }}
                     placeholder="e.g. $1,499"
                     className="w-full bg-[#040817] border border-cyan-500/40 rounded-lg px-3 py-2 text-amber-300 font-bold text-sm focus:outline-none focus:border-cyan-400"
                   />

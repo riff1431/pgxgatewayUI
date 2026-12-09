@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { CheckCircle2, Loader2, Server } from 'lucide-react'
 import {
   adminApi,
+  type ApplicationItem,
   type BridgeProfileType,
   type MerchantGatewayConfigs,
   type MerchantGatewayRule,
@@ -186,13 +187,50 @@ export interface MerchantGatewayConfigCardHandle {
   saveIfDirty: () => Promise<{ ok: boolean; saved: boolean }>
 }
 
+export function formatOfferTermsFromDraft(rule: {
+  feeRate: string
+  fixedFeeDollars: string
+  holdDays: string
+  reserveRate: string
+  reserveDays: string
+}): { rate?: string; settlement?: string; reserve?: string } {
+  const out: { rate?: string; settlement?: string; reserve?: string } = {}
+  const pctNum = parseFloat(rule.feeRate)
+  if (!isNaN(pctNum) && pctNum >= 0) {
+    const pctStr = Number.isInteger(pctNum) ? `${pctNum}.0%` : `${pctNum}%`
+    const flatNum = parseFloat(rule.fixedFeeDollars)
+    const fixedCents = !isNaN(flatNum) && flatNum >= 0 ? Math.round(flatNum * 100) : 0
+    out.rate = fixedCents > 0 ? `${pctStr} + $${(fixedCents / 100).toFixed(2)}` : `${pctStr} + $0.00`
+  }
+
+  const hdRaw = parseInt(rule.holdDays, 10)
+  if (!isNaN(hdRaw) && hdRaw >= 0) {
+    if (hdRaw === 0) out.settlement = 'Instant (Same Day)'
+    else if (hdRaw === 1) out.settlement = 'Daily (Next Day)'
+    else if (hdRaw === 7) out.settlement = 'Weekly (7 Days Hold)'
+    else if (hdRaw === 14) out.settlement = 'Weekly (14 Days Hold)'
+    else out.settlement = `Custom (${hdRaw} Days Hold)`
+  }
+
+  const rrNum = parseFloat(rule.reserveRate)
+  if (!isNaN(rrNum) && rrNum >= 0) {
+    const rdRaw = parseInt(rule.reserveDays, 10)
+    const rd = !isNaN(rdRaw) && rdRaw >= 0 ? rdRaw : 60
+    out.reserve = rrNum === 0 ? '0% (No Reserve)' : `${rrNum}% (${rd} Days)`
+  }
+
+  return out
+}
+
 interface MerchantGatewayConfigCardProps {
   merchantId: string
   assignedBridge: BridgeProfileType
   gatewayConfigs?: MerchantGatewayConfigs
+  onPrimaryRuleChange?: (terms: { rate?: string; settlement?: string; reserve?: string }) => void
   onSaved?: (data: {
     assignedBridge: BridgeProfileType
     gatewayConfigs?: MerchantGatewayConfigs
+    offer?: ApplicationItem['offer']
   }) => void
 }
 
@@ -200,7 +238,7 @@ const MerchantGatewayConfigCard = forwardRef<
   MerchantGatewayConfigCardHandle,
   MerchantGatewayConfigCardProps
 >(function MerchantGatewayConfigCard(
-  { merchantId, assignedBridge, gatewayConfigs, onSaved },
+  { merchantId, assignedBridge, gatewayConfigs, onPrimaryRuleChange, onSaved },
   ref
 ) {
   const [primaryBridge, setPrimaryBridge] = useState<BridgeProfileType>(assignedBridge)
@@ -222,22 +260,29 @@ const MerchantGatewayConfigCard = forwardRef<
   const enabledGateways = GATEWAYS.filter((g) => drafts[g.key].enabled)
 
   const updateField = (key: ConfigKey, field: keyof DraftRule, value: string | boolean) => {
-    setDrafts((prev) => {
-      const next = {
-        ...prev,
-        [key]: { ...prev[key], [field]: value },
+    const nextDrafts = {
+      ...drafts,
+      [key]: { ...drafts[key], [field]: value },
+    }
+    let nextPrimary = primaryBridge
+    if (field === 'enabled' && value === false) {
+      const stillEnabled = GATEWAYS.filter((g) => nextDrafts[g.key].enabled)
+      if (stillEnabled.length > 0 && !stillEnabled.some((g) => g.id === primaryBridge)) {
+        nextPrimary = stillEnabled[0].id
+        setPrimaryBridge(nextPrimary)
       }
-      if (field === 'enabled' && value === false) {
-        const stillEnabled = GATEWAYS.filter((g) => next[g.key].enabled)
-        if (stillEnabled.length > 0 && !stillEnabled.some((g) => g.id === primaryBridge)) {
-          setPrimaryBridge(stillEnabled[0].id)
-        }
-      }
-      return next
-    })
+    }
+    setDrafts(nextDrafts)
     setIsDirty(true)
     setErrorMsg(null)
     setStatusMsg(null)
+
+    const activeGateway =
+      GATEWAYS.find((g) => g.id === nextPrimary && nextDrafts[g.key]?.enabled) ||
+      GATEWAYS.find((g) => nextDrafts[g.key]?.enabled)
+    if (activeGateway && (key === activeGateway.key || nextPrimary !== primaryBridge || field === 'enabled')) {
+      onPrimaryRuleChange?.(formatOfferTermsFromDraft(nextDrafts[activeGateway.key]))
+    }
   }
 
   const handleSave = async (): Promise<boolean> => {
@@ -297,6 +342,7 @@ const MerchantGatewayConfigCard = forwardRef<
         onSaved?.({
           assignedBridge: res.data.assignedBridge,
           gatewayConfigs: res.data.gatewayConfigs,
+          offer: res.data.offer,
         })
         setStatusMsg(
           `Saved (${enabledGateways.length} active ${enabledGateways.length > 1 ? 'gateways' : 'gateway'})`
@@ -398,6 +444,7 @@ const MerchantGatewayConfigCard = forwardRef<
                       setIsDirty(true)
                       setErrorMsg(null)
                       setStatusMsg(null)
+                      onPrimaryRuleChange?.(formatOfferTermsFromDraft(drafts[gw.key]))
                     }}
                     className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border cursor-pointer transition-colors ${
                       isPrimary
