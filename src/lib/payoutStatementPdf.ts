@@ -99,7 +99,7 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
   const pageW = doc.internal.pageSize.getWidth()
   const pageH = doc.internal.pageSize.getHeight()
-  const marginX = 40
+  const marginX = 32
 
   const totals = summarizeItems(merchant.items)
   const docNumber = `STMT-${merchant.merchantRefId}-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}`
@@ -276,7 +276,7 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
     doc.text(`BY GATEWAY / BRIDGE:  ${summaryText}`, marginX, tableStartY + 4, {
       maxWidth: pageW - marginX * 2,
     })
-    tableStartY += 20
+    tableStartY += 22
   }
 
   const tableRows = merchant.items.map((item, index) => {
@@ -331,8 +331,8 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
     ]],
     theme: 'grid',
     styles: {
-      fontSize: 7,
-      cellPadding: 4.5,
+      fontSize: 6.8,
+      cellPadding: 4,
       textColor: [30, 41, 59],
       lineColor: [226, 232, 240],
       lineWidth: 0.5,
@@ -342,25 +342,25 @@ export async function downloadMerchantPayoutStatementPdf(options: PayoutStatemen
       fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 7,
+      fontSize: 6.8,
     },
     footStyles: {
       fillColor: [236, 253, 245],
       textColor: [6, 95, 70],
       fontStyle: 'bold',
-      fontSize: 7.5,
+      fontSize: 7,
     },
     columnStyles: {
-      0: { cellWidth: 20, halign: 'center' },
-      1: { cellWidth: 74, font: 'courier', fontSize: 6.5 },
-      2: { cellWidth: 72 },
+      0: { cellWidth: 18, halign: 'center' },
+      1: { cellWidth: 88, font: 'courier', fontSize: 6.4 },
+      2: { cellWidth: 68 },
       3: { cellWidth: 82 },
       4: { cellWidth: 46, halign: 'center' },
-      5: { cellWidth: 44 },
-      6: { cellWidth: 44, halign: 'right' },
-      7: { cellWidth: 42, halign: 'right' },
-      8: { cellWidth: 43, halign: 'right' },
-      9: { cellWidth: 48, halign: 'right', fontStyle: 'bold' },
+      5: { cellWidth: 40 },
+      6: { cellWidth: 46, halign: 'right' },
+      7: { cellWidth: 44, halign: 'right' },
+      8: { cellWidth: 45, halign: 'right' },
+      9: { cellWidth: 50, halign: 'right', fontStyle: 'bold' },
     },
     didDrawPage: () => {
       const pageCount = doc.getNumberOfPages()
