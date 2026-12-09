@@ -1101,6 +1101,11 @@ export default function UnderwritingDesk({
                                     cls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40',
                                     title: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes Pool)',
                                   },
+                                  payeasy: {
+                                    short: 'CashApp #9',
+                                    cls: 'bg-emerald-500/15 text-[#00D632] border border-emerald-500/40',
+                                    title: 'PayEasy Cash App Only (Bridge #9 — US USD)',
+                                  },
                                 } as const
 
                                 type BridgeKey = keyof typeof bridgeMeta
@@ -1113,6 +1118,7 @@ export default function UnderwritingDesk({
                                 if (cfgs?.ultimate?.enabled) enabledList.push('ultimate')
                                 if (cfgs?.zenvora?.enabled) enabledList.push('zenvora')
                                 if (cfgs?.rotator?.enabled) enabledList.push('rotator')
+                                if (cfgs?.payeasy?.enabled) enabledList.push('payeasy')
 
                                 if (enabledList.length >= 2) {
                                   const combined = enabledList.map((b) => bridgeMeta[b].short).join(' + ')

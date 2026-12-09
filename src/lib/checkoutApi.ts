@@ -107,6 +107,30 @@ export interface UltimateCheckoutSessionInfo {
   } | null
 }
 
+export interface CashAppCheckoutSessionInfo {
+  paymentRef: string
+  transactionId: string
+  orderId: string
+  amount: number
+  currency: string
+  status: 'pending' | 'completed' | 'failed' | 'partially_paid' | 'refunded' | string
+  needsEmail: boolean
+  partiallyPaid?: boolean
+  partiallyPaidAmount?: number
+  failureCategory?: 'declined' | 'blocked' | 'incomplete'
+  failureReason?: string
+  qrUrl: string
+  cashappUrl: string
+  createdAt: string
+  expiresAt: string
+  countdownEndsAt: string
+  merchantRefId: string
+  merchantName: string
+  customerEmail?: string
+  successUrl?: string
+  cancelUrl?: string
+}
+
 export const checkoutApi = {
   getPublicMerchant: async (refId: string): Promise<PublicMerchantProfile | null> => {
     try {
@@ -261,5 +285,69 @@ export const checkoutApi = {
       throw new Error(json.message || 'Unable to connect to the selected payment method.')
     }
     return { url: json.url as string, providerId: (json.providerId as string) || providerId }
+  },
+
+  getCashAppSession: async (sessionId: string): Promise<CashAppCheckoutSessionInfo> => {
+    const res = await fetch(
+      `${API_BASE}/checkout/cashapp/${encodeURIComponent(sessionId.trim())}`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to load Cash App checkout session.')
+    }
+    return json.session as CashAppCheckoutSessionInfo
+  },
+
+  initiateCashAppWithEmail: async (
+    sessionId: string,
+    payload: { email: string; name?: string; phone?: string }
+  ): Promise<CashAppCheckoutSessionInfo> => {
+    const res = await fetch(
+      `${API_BASE}/checkout/cashapp/${encodeURIComponent(sessionId.trim())}/initiate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
+      }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to initialize Cash App payment.')
+    }
+    return json.session as CashAppCheckoutSessionInfo
+  },
+
+  pollCashAppStatus: async (sessionId: string): Promise<CashAppCheckoutSessionInfo> => {
+    const res = await fetch(
+      `${API_BASE}/checkout/cashapp/${encodeURIComponent(sessionId.trim())}/status`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to refresh Cash App payment status.')
+    }
+    return json.session as CashAppCheckoutSessionInfo
+  },
+
+  retryCashAppAttempt: async (
+    sessionId: string,
+    email?: string
+  ): Promise<CashAppCheckoutSessionInfo> => {
+    const res = await fetch(
+      `${API_BASE}/checkout/cashapp/${encodeURIComponent(sessionId.trim())}/retry`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+        signal: AbortSignal.timeout(15000),
+      }
+    )
+    const json = await res.json().catch(() => ({}))
+    if (!res.ok || !json.success || !json.session) {
+      throw new Error(json.message || 'Unable to generate a new Cash App attempt.')
+    }
+    return json.session as CashAppCheckoutSessionInfo
   },
 }

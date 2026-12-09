@@ -213,6 +213,7 @@ export default function ApplicationReviewModal({
     ultimate: { short: 'PGX Ultimate (#6)', full: 'PGX Ultimate Combined (1pay + PayGate + C2C #6)' },
     zenvora: { short: 'Zenvora Digital (#7)', full: 'Zenvora Digital (Stripe #3)' },
     rotator: { short: 'Stripe Rotator (#8)', full: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes)' },
+    payeasy: { short: 'PayEasy Cash App (#9)', full: 'PayEasy Cash App Only (Bridge #9 — US USD)' },
   }
 
   useEffect(() => {
@@ -969,7 +970,9 @@ export default function ApplicationReviewModal({
                                     ? 'text-rose-400'
                                     : selectedBridge === 'rotator'
                                       ? 'text-indigo-400'
-                                      : selectedBridge === 'leads'
+                                      : selectedBridge === 'payeasy'
+                                        ? 'text-emerald-400'
+                                        : selectedBridge === 'leads'
                                         ? 'text-amber-400'
                                         : 'text-cyan-300'
                         }`}

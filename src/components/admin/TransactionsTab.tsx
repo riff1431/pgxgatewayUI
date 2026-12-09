@@ -573,6 +573,9 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
                           } else if (bp === 'leads') {
                             badge = 'Leads #2'
                             cls = 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+                          } else if (bp === 'payeasy' || proc === 'payeasy') {
+                            badge = 'CashApp #9'
+                            cls = 'bg-emerald-500/15 text-[#00D632] border-emerald-500/35'
                           } else if (bp === 'zenvora') {
                             badge = 'Zenvora #7'
                             cls = 'bg-rose-500/15 text-rose-300 border-rose-500/35'

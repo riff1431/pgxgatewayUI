@@ -1,4 +1,4 @@
-import { CreditCard, Coins } from 'lucide-react'
+import { CreditCard, Coins, Smartphone } from 'lucide-react'
 import type { BridgeProfileType } from '@/lib/adminApi'
 import type { PublicGatewayOption } from '@/lib/checkoutApi'
 
@@ -26,6 +26,7 @@ export default function GatewayOptionSelector({
         {options.map((opt) => {
           const isSelected = selected === opt.id
           const isCryptoExpress = opt.id === '1pay'
+          const isCashApp = opt.id === 'payeasy'
           return (
             <button
               key={opt.id}
@@ -39,7 +40,9 @@ export default function GatewayOptionSelector({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-xs font-bold">
-                  {isCryptoExpress ? (
+                  {isCashApp ? (
+                    <Smartphone className={`h-3.5 w-3.5 ${isSelected ? 'text-[#00D632]' : 'text-emerald-400/80'}`} />
+                  ) : isCryptoExpress ? (
                     <Coins className={`h-3.5 w-3.5 ${isSelected ? 'text-emerald-400' : 'text-slate-400'}`} />
                   ) : (
                     <CreditCard className={`h-3.5 w-3.5 ${isSelected ? 'text-cyan-400' : 'text-slate-400'}`} />

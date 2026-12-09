@@ -16,6 +16,7 @@ import {
   Activity,
   Repeat,
   BellRing,
+  Smartphone,
 } from 'lucide-react'
 import {
   createDefaultStripeRotatorState,
@@ -25,6 +26,7 @@ import {
   fetchStripeRotatorHealth,
   mapWalletBridgeResponseToState,
   sendTestStripeBridgeAlert,
+  testPayEasyConnection,
   updatePlatformSettings,
   type BuiltInStripeBridgeId,
   type EcomBridgesSettingsMap,
@@ -77,6 +79,16 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [onePayCustomCheckoutEnabled, setOnePayCustomCheckoutEnabled] = useState(false)
   const [onePayCustomCheckoutApiBase, setOnePayCustomCheckoutApiBase] = useState('https://pay.pgxgateway.com/api')
   const [onePayCustomCheckoutFrontendBase, setOnePayCustomCheckoutFrontendBase] = useState('https://pgxgateway.com')
+
+  // Bridge #9 — PayEasy Cash App Credentials (stored in MongoDB)
+  const [payeasyEnabled, setPayeasyEnabled] = useState(false)
+  const [payeasyConfigured, setPayeasyConfigured] = useState(false)
+  const [payeasySiteId, setPayeasySiteId] = useState('')
+  const [payeasyApiToken, setPayeasyApiToken] = useState('')
+  const [payeasyWebhookSecret, setPayeasyWebhookSecret] = useState('')
+  const [payeasyWebhookUrl, setPayeasyWebhookUrl] = useState('https://api.pgxgateway.com/api/v1/webhooks/payeasy')
+  const [testingPayeasy, setTestingPayeasy] = useState(false)
+  const [payeasyTestStatus, setPayeasyTestStatus] = useState<{ ok: boolean; message: string } | null>(null)
 
   // NOWPayments Automated Crypto Payout Credentials (stored in MongoDB)
   const [npEnabled, setNpEnabled] = useState(false)
@@ -167,6 +179,14 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
       setUltimateState(createDefaultUltimateState(data.ultimate))
       setStripeRotatorState(createDefaultStripeRotatorState(data.stripeRotator))
+      if (data.payeasy) {
+        setPayeasyEnabled(Boolean(data.payeasy.enabled))
+        setPayeasyConfigured(Boolean(data.payeasy.isConfigured))
+        setPayeasySiteId(data.payeasy.siteId || '')
+        setPayeasyApiToken(data.payeasy.apiToken || '')
+        setPayeasyWebhookSecret(data.payeasy.webhookSecret || '')
+        setPayeasyWebhookUrl(data.payeasy.webhookUrl || 'https://api.pgxgateway.com/api/v1/webhooks/payeasy')
+      }
       if (data.ecomBridges) {
         setEcomBridgesState({
           marketplace: { ...emptyBridgeEntry(), ...data.ecomBridges.marketplace },
@@ -232,6 +252,13 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           builtInWeights: stripeRotatorState.builtInWeights,
           customBridges: stripeRotatorState.customBridges,
         },
+        payeasy: {
+          enabled: payeasyEnabled,
+          siteId: payeasySiteId.trim(),
+          apiToken: payeasyApiToken,
+          webhookSecret: payeasyWebhookSecret,
+          webhookUrl: payeasyWebhookUrl.trim(),
+        },
         ecomBridges: ecomBridgesState,
       })
       if (updated?.onePay) {
@@ -272,6 +299,14 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       }
       if (updated?.stripeRotator) {
         setStripeRotatorState(createDefaultStripeRotatorState(updated.stripeRotator))
+      }
+      if (updated?.payeasy) {
+        setPayeasyEnabled(Boolean(updated.payeasy.enabled))
+        setPayeasyConfigured(Boolean(updated.payeasy.isConfigured))
+        setPayeasySiteId(updated.payeasy.siteId || '')
+        setPayeasyApiToken(updated.payeasy.apiToken || '')
+        setPayeasyWebhookSecret(updated.payeasy.webhookSecret || '')
+        setPayeasyWebhookUrl(updated.payeasy.webhookUrl || payeasyWebhookUrl)
       }
       if (updated?.ecomBridges) {
         setEcomBridgesState({
@@ -1562,6 +1597,135 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           </div>
         )
       })()}
+
+      {/* Bridge #9 — PayEasy Cash App (cashapp_m) */}
+      <div className="rounded-3xl bg-[#060b20]/90 border border-emerald-500/35 p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(16,185,129,0.12)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-500/20">
+          <div>
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Smartphone className="w-4 h-4 text-[#00D632]" />
+              <span>Bridge #9 — PayEasy Cash App (`cashapp_m`)</span>
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                  payeasyConfigured
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-400/40'
+                }`}
+              >
+                {payeasyConfigured ? 'CONFIGURED' : 'NEEDS CREDENTIALS'}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Cash App only · US payers · USD currency · $3.00 minimum · Live production only (no sandbox). Credentials live encrypted in MongoDB.
+            </p>
+          </div>
+
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#040817] border border-emerald-500/30 cursor-pointer shrink-0 self-start sm:self-auto">
+            <input
+              type="checkbox"
+              checked={payeasyEnabled}
+              onChange={(e) => setPayeasyEnabled(e.target.checked)}
+              className="accent-emerald-400 w-4 h-4 cursor-pointer"
+            />
+            <span className="text-xs font-bold text-white">Enable Bridge #9</span>
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 block">
+              PayEasy Site ID (`siteId` / Path)
+            </label>
+            <input
+              type="text"
+              value={payeasySiteId}
+              onChange={(e) => setPayeasySiteId(e.target.value)}
+              placeholder="e.g. your_site_id"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 block">
+              Webhook Notification URL (Read in PayEasy Manager Portal)
+            </label>
+            <input
+              type="text"
+              value={payeasyWebhookUrl}
+              onChange={(e) => setPayeasyWebhookUrl(e.target.value)}
+              placeholder="https://api.pgxgateway.com/api/v1/webhooks/payeasy"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#040817] border border-slate-700 text-emerald-300 text-xs font-mono focus:outline-none focus:border-emerald-400"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 block">
+              API Token (Bearer Token)
+            </label>
+            <input
+              type="text"
+              value={payeasyApiToken}
+              onChange={(e) => setPayeasyApiToken(e.target.value)}
+              placeholder="66|..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-300 block">
+              Webhook Secret (`X-Payeasy-Signature` HMAC-SHA256)
+            </label>
+            <input
+              type="text"
+              value={payeasyWebhookSecret}
+              onChange={(e) => setPayeasyWebhookSecret(e.target.value)}
+              placeholder="whsec_..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#040817] border border-slate-700 text-white text-xs font-mono focus:outline-none focus:border-emerald-400"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            disabled={testingPayeasy}
+            onClick={async () => {
+              setTestingPayeasy(true)
+              setPayeasyTestStatus(null)
+              try {
+                const res = await testPayEasyConnection({
+                  siteId: payeasySiteId.trim() || undefined,
+                  apiToken: payeasyApiToken,
+                })
+                setPayeasyTestStatus({ ok: Boolean(res.success), message: res.message })
+              } catch (err: unknown) {
+                setPayeasyTestStatus({
+                  ok: false,
+                  message: err instanceof Error ? err.message : 'Connection verification failed.',
+                })
+              } finally {
+                setTestingPayeasy(false)
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 font-bold text-xs flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {testingPayeasy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
+            <span>Test PayEasy API Token</span>
+          </button>
+
+          {payeasyTestStatus && (
+            <span
+              className={`text-xs font-semibold px-3 py-1.5 rounded-xl border ${
+                payeasyTestStatus.ok
+                  ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/40 text-red-300'
+              }`}
+            >
+              {payeasyTestStatus.message}
+            </span>
+          )}
+        </div>
+      </div>
 
       {/* Card 9: DB-Managed Stripe Keys for Bridge #1, #2 & #7 */}
       <div className="rounded-3xl bg-[#060b20]/90 border border-cyan-500/30 p-5 sm:p-7 space-y-5 shadow-[0_0_20px_rgba(0,240,255,0.1)]">

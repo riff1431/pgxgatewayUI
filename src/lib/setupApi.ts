@@ -401,6 +401,25 @@ export interface EcomBridgesSettingsMap {
   zenvora: EcomBridgeStripeEntry
 }
 
+export interface PayEasySettingsPayload {
+  enabled?: boolean
+  siteId?: string
+  apiToken?: string
+  webhookSecret?: string
+  webhookUrl?: string
+}
+
+export interface PayEasySettingsResponse {
+  enabled: boolean
+  isConfigured: boolean
+  siteId: string
+  apiToken: string
+  webhookSecret: string
+  hasApiToken: boolean
+  hasWebhookSecret: boolean
+  webhookUrl: string
+}
+
 export interface UpdatePlatformSettingsPayload {
   siteName?: string
   setupFeePriceUSD?: number
@@ -419,6 +438,7 @@ export interface UpdatePlatformSettingsPayload {
   card2crypto?: WalletBridgeSettingsPayload
   ultimate?: UltimateSettingsPayload
   stripeRotator?: StripeRotatorSettingsPayload
+  payeasy?: PayEasySettingsPayload
   ecomBridges?: Partial<Record<'marketplace' | 'leads' | 'zenvora', Partial<EcomBridgeStripeEntry>>>
   nowPayments?: NowPaymentsSettingsPayload
 }
@@ -443,6 +463,7 @@ export interface PlatformSettingsResponse {
   card2crypto?: WalletBridgeSettingsResponse
   ultimate?: UltimateSettingsResponse
   stripeRotator?: StripeRotatorSettingsResponse
+  payeasy?: PayEasySettingsResponse
   ecomBridges?: EcomBridgesSettingsMap
   nowPayments?: NowPaymentsSettingsResponse
 }
@@ -894,5 +915,23 @@ export async function sendTestStripeBridgeAlert(
   })
   const json = await res.json()
   if (!res.ok) throw new Error(json.message || 'Failed to send test alert email')
+  return json
+}
+
+export async function testPayEasyConnection(payload?: {
+  siteId?: string
+  apiToken?: string
+}): Promise<{ success: boolean; message: string }> {
+  const token = localStorage.getItem('pgx_superadmin_auth_token')
+  const res = await fetch(`${API_BASE}/setup/admin/payeasy/test`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload || {}),
+  })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json.message || 'Failed to test PayEasy Cash App connection')
   return json
 }

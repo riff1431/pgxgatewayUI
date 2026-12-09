@@ -7,7 +7,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator' | 'payeasy'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -127,6 +127,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 10,
     defaultReserveDays: 60,
     accent: 'indigo',
+  },
+  {
+    id: 'payeasy',
+    key: 'payeasy',
+    title: 'PayEasy Cash App (Bridge 9)',
+    tag: 'Cash App #9',
+    defaultLabel: 'Cash App',
+    defaultFee: 9.0,
+    defaultFixedDollars: 0,
+    defaultHoldDays: 7,
+    defaultReserveRate: 0,
+    defaultReserveDays: 0,
+    accent: 'emerald',
   },
 ]
 
