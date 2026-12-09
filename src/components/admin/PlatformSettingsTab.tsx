@@ -1616,7 +1616,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
               </span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Cash App only · US payers · USD currency · $3.00 minimum · Live production only (no sandbox). Credentials live encrypted in MongoDB.
+              Cash App only · US payers · USD currency · $20.00 – $2,000.00 limits · Live production only (no sandbox). Credentials live encrypted in MongoDB.
             </p>
           </div>
 
