@@ -60,6 +60,100 @@ type ApplicationStatusFilter =
   | 'draft'
   | 'rejected'
 
+const BRIDGE_BADGE_META = {
+  marketplace: {
+    short: 'Market #1',
+    cls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40',
+    title: 'PGX MarketPlace Bridge (Stripe #1)',
+  },
+  leads: {
+    short: 'Leads #2',
+    cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/40',
+    title: 'PGX Leads Bridge (Stripe #2)',
+  },
+  '1pay': {
+    short: '1pay #3',
+    cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40',
+    title: '1pay.cx Card-to-Crypto (Bridge #3 — High Risk)',
+  },
+  paygate: {
+    short: 'PayGate #4',
+    cls: 'bg-purple-500/15 text-purple-300 border border-purple-500/40',
+    title: 'WithoutKYC / PayGate.to (Bridge #4)',
+  },
+  card2crypto: {
+    short: 'C2C #5',
+    cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
+    title: 'Card2Crypto (Bridge #5)',
+  },
+  ultimate: {
+    short: 'Ultimate #6',
+    cls: 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/40',
+    title: 'PGX Ultimate Combined (Bridge #6: 1pay + PayGate + C2C)',
+  },
+  zenvora: {
+    short: 'Zenvora #7',
+    cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/40',
+    title: 'Zenvora Digital Bridge (Stripe #3 — zenvoradigital.shop)',
+  },
+  rotator: {
+    short: 'Rotator #8',
+    cls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40',
+    title: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes Pool)',
+  },
+  payeasy: {
+    short: 'CashApp #9',
+    cls: 'bg-emerald-500/15 text-[#00D632] border border-emerald-500/40',
+    title: 'PayEasy Cash App Only (Bridge #9 — US USD)',
+  },
+} as const
+
+type BridgeKey = keyof typeof BRIDGE_BADGE_META
+
+function renderBridgeBadge(app: ApplicationItem) {
+  const cfgs = app.gatewayConfigs
+  const enabledList: BridgeKey[] = []
+  if (cfgs?.marketplace?.enabled) enabledList.push('marketplace')
+  if (cfgs?.leads?.enabled) enabledList.push('leads')
+  if (cfgs?.onepay?.enabled) enabledList.push('1pay')
+  if (cfgs?.paygate?.enabled) enabledList.push('paygate')
+  if (cfgs?.card2crypto?.enabled) enabledList.push('card2crypto')
+  if (cfgs?.ultimate?.enabled) enabledList.push('ultimate')
+  if (cfgs?.zenvora?.enabled) enabledList.push('zenvora')
+  if (cfgs?.rotator?.enabled) enabledList.push('rotator')
+  if (cfgs?.payeasy?.enabled) enabledList.push('payeasy')
+
+  // Keep assigned primary bridge first when multiple gateways are enabled
+  const primaryId = app.assignedBridge as BridgeKey | undefined
+  if (primaryId && enabledList.includes(primaryId)) {
+    enabledList.splice(enabledList.indexOf(primaryId), 1)
+    enabledList.unshift(primaryId)
+  }
+
+  if (enabledList.length >= 2) {
+    const combined = enabledList.map((b) => BRIDGE_BADGE_META[b].short).join(' + ')
+    return (
+      <span
+        className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/40"
+        title={`Multi-Gateway Active (Primary first): ${combined}`}
+      >
+        {combined}
+      </span>
+    )
+  }
+
+  const bridge: BridgeKey = enabledList[0] || (app.assignedBridge as BridgeKey) || 'marketplace'
+  const meta = BRIDGE_BADGE_META[bridge] || BRIDGE_BADGE_META.marketplace
+  return (
+    <span
+      className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider ${meta.cls}`}
+      title={meta.title}
+    >
+      {meta.short}
+    </span>
+  )
+}
+
 export default function UnderwritingDesk({
   isSuperAdmin = false,
   onShowToast,
@@ -1058,91 +1152,7 @@ export default function UnderwritingDesk({
                                   Msg · {formatMessageDateTime(app.lastMerchantMessageAt)}
                                 </span>
                               )}
-                              {isSuperAdmin && (() => {
-                                const cfgs = app.gatewayConfigs
-                                const bridgeMeta = {
-                                  marketplace: {
-                                    short: 'Market #1',
-                                    cls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40',
-                                    title: 'PGX MarketPlace Bridge (Stripe #1)',
-                                  },
-                                  leads: {
-                                    short: 'Leads #2',
-                                    cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/40',
-                                    title: 'PGX Leads Bridge (Stripe #2)',
-                                  },
-                                  '1pay': {
-                                    short: '1pay #3',
-                                    cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40',
-                                    title: '1pay.cx Card-to-Crypto (Bridge #3 — High Risk)',
-                                  },
-                                  paygate: {
-                                    short: 'PayGate #4',
-                                    cls: 'bg-purple-500/15 text-purple-300 border border-purple-500/40',
-                                    title: 'WithoutKYC / PayGate.to (Bridge #4)',
-                                  },
-                                  card2crypto: {
-                                    short: 'C2C #5',
-                                    cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
-                                    title: 'Card2Crypto (Bridge #5)',
-                                  },
-                                  ultimate: {
-                                    short: 'Ultimate #6',
-                                    cls: 'bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/40',
-                                    title: 'PGX Ultimate Combined (Bridge #6: 1pay + PayGate + C2C)',
-                                  },
-                                  zenvora: {
-                                    short: 'Zenvora #7',
-                                    cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/40',
-                                    title: 'Zenvora Digital Bridge (Stripe #3 — zenvoradigital.shop)',
-                                  },
-                                  rotator: {
-                                    short: 'Rotator #8',
-                                    cls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40',
-                                    title: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes Pool)',
-                                  },
-                                  payeasy: {
-                                    short: 'CashApp #9',
-                                    cls: 'bg-emerald-500/15 text-[#00D632] border border-emerald-500/40',
-                                    title: 'PayEasy Cash App Only (Bridge #9 — US USD)',
-                                  },
-                                } as const
-
-                                type BridgeKey = keyof typeof bridgeMeta
-                                const enabledList: BridgeKey[] = []
-                                if (cfgs?.marketplace?.enabled) enabledList.push('marketplace')
-                                if (cfgs?.leads?.enabled) enabledList.push('leads')
-                                if (cfgs?.onepay?.enabled) enabledList.push('1pay')
-                                if (cfgs?.paygate?.enabled) enabledList.push('paygate')
-                                if (cfgs?.card2crypto?.enabled) enabledList.push('card2crypto')
-                                if (cfgs?.ultimate?.enabled) enabledList.push('ultimate')
-                                if (cfgs?.zenvora?.enabled) enabledList.push('zenvora')
-                                if (cfgs?.rotator?.enabled) enabledList.push('rotator')
-                                if (cfgs?.payeasy?.enabled) enabledList.push('payeasy')
-
-                                if (enabledList.length >= 2) {
-                                  const combined = enabledList.map((b) => bridgeMeta[b].short).join(' + ')
-                                  return (
-                                    <span
-                                      className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/40"
-                                      title={`Multi-Gateway Active: ${combined}`}
-                                    >
-                                      {combined}
-                                    </span>
-                                  )
-                                }
-
-                                const bridge: BridgeKey = enabledList[0] || app.assignedBridge || 'marketplace'
-                                const meta = bridgeMeta[bridge] || bridgeMeta.marketplace
-                                return (
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-wider ${meta.cls}`}
-                                    title={meta.title}
-                                  >
-                                    {meta.short}
-                                  </span>
-                                )
-                              })()}
+                              {isSuperAdmin && renderBridgeBadge(app)}
                             </div>
                           </div>
                         </div>
@@ -1384,6 +1394,7 @@ export default function UnderwritingDesk({
                         <span className="text-[10px] text-slate-400 capitalize">
                           {app.industry?.replace('-', ' ') || 'General Business'}
                         </span>
+                        {isSuperAdmin && renderBridgeBadge(app)}
                       </div>
                     </div>
                   </div>
