@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Building2,
   Users,
@@ -264,13 +264,18 @@ export default function UnderwritingDesk({
     return new Date() >= new Date(nextDue)
   })
 
+  const onShowToastRef = useRef(onShowToast)
+  const onStatsChangeRef = useRef(onStatsChange)
+  onShowToastRef.current = onShowToast
+  onStatsChangeRef.current = onStatsChange
+
   const showToast = useCallback(
     (title: string, message: string, type: 'success' | 'error' | 'info' = 'info') => {
-      if (onShowToast) {
-        onShowToast(title, message, type)
+      if (onShowToastRef.current) {
+        onShowToastRef.current(title, message, type)
       }
     },
-    [onShowToast]
+    []
   )
 
   const getInitials = (name?: string, fallback = 'PG'): string => {
@@ -329,8 +334,8 @@ export default function UnderwritingDesk({
 
       if (statsRes.data) {
         setStats(statsRes.data)
-        if (onStatsChange) {
-          onStatsChange(statsRes.data)
+        if (onStatsChangeRef.current) {
+          onStatsChangeRef.current(statsRes.data)
         }
       }
     } catch (err: unknown) {
@@ -339,7 +344,7 @@ export default function UnderwritingDesk({
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, unreadOnlyFilter, searchQuery, tenantFilter, page, pageSize, showToast, onStatsChange])
+  }, [statusFilter, unreadOnlyFilter, searchQuery, tenantFilter, page, pageSize, showToast])
 
   useEffect(() => {
     fetchData()
@@ -854,10 +859,11 @@ export default function UnderwritingDesk({
         })}
       </div>
 
-      {/* SECTION 2: PORTFOLIO SELECTOR FILTER BAR */}
-      <div className={`p-3.5 rounded-2xl bg-[#060b20]/90 border ${isSuperAdmin ? 'border-amber-500/30' : 'border-cyan-500/30'} backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
+      {/* SECTION 2: PORTFOLIO SELECTOR FILTER BAR (Super Admin Only) */}
+      {isSuperAdmin && (
+      <div className="p-3.5 rounded-2xl bg-[#060b20]/90 border border-amber-500/30 backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Building2 className={`h-4 w-4 ${isSuperAdmin ? 'text-amber-400' : 'text-cyan-400'}`} />
+          <Building2 className="h-4 w-4 text-amber-400" />
           <span className="text-xs font-bold text-white uppercase tracking-wider">Partner Portfolio:</span>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -868,9 +874,7 @@ export default function UnderwritingDesk({
               onClick={() => setTenantFilter(t.id)}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 tenantFilter === t.id
-                  ? isSuperAdmin
-                    ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black shadow-[0_0_12px_rgba(251,191,36,0.4)]'
-                    : 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black shadow-[0_0_12px_rgba(0,240,255,0.4)]'
+                  ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black shadow-[0_0_12px_rgba(251,191,36,0.4)]'
                   : 'bg-[#091332] text-slate-400 hover:text-white border border-slate-700/60'
               }`}
             >
@@ -879,6 +883,7 @@ export default function UnderwritingDesk({
           ))}
         </div>
       </div>
+      )}
 
       {/* Arxopay 30-Day Monthly Maintenance Due Alert Banner */}
       {dueMonthlyMerchants.length > 0 && (

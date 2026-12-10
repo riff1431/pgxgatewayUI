@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Receipt,
   Search,
@@ -32,6 +32,8 @@ interface TransactionsTabProps {
 }
 
 export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: TransactionsTabProps) {
+  const onShowToastRef = useRef(onShowToast)
+  onShowToastRef.current = onShowToast
   const [transactions, setTransactions] = useState<TransactionItem[]>([])
   const [loading, setLoading] = useState(false)
   const [statusFilter, setStatusFilter] = useState<'all' | 'succeeded' | 'pending' | 'failed'>('all')
@@ -107,11 +109,11 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to fetch transactions'
-      onShowToast('Error', msg, 'error')
+      onShowToastRef.current('Error', msg, 'error')
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, hideIncomplete, onShowToast])
+  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, hideIncomplete])
 
   const fetchOnePayQueue = useCallback(async () => {
     if (!isSuperAdmin) return
@@ -356,7 +358,8 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
 
       {/* Main Ledger Table Card */}
       <div className="rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/80 shadow-[0_0_25px_rgba(0,240,255,0.3)] backdrop-blur-xl overflow-hidden w-full max-w-full min-w-0">
-        {/* Partner Portfolio Selector Filter Bar */}
+        {/* Partner Portfolio Selector Filter Bar (Super Admin Only) */}
+        {isSuperAdmin && (
         <div className="px-4 py-3 bg-[#050c26] border-b border-cyan-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-cyan-400" />
@@ -379,6 +382,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
             ))}
           </div>
         </div>
+        )}
 
         {/* Header Strip with Search & Filters */}
         <div className="p-4 sm:p-5 border-b border-cyan-500/20 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 w-full min-w-0">

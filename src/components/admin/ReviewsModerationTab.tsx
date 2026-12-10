@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Star,
   Check,
@@ -48,6 +48,10 @@ export default function ReviewsModerationTab({
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null)
+  const onPendingCountChangeRef = useRef(onPendingCountChange)
+  const showToastRef = useRef(showToast)
+  onPendingCountChangeRef.current = onPendingCountChange
+  showToastRef.current = showToast
 
   const loadReviews = useCallback(async () => {
     setLoading(true)
@@ -56,19 +60,19 @@ export default function ReviewsModerationTab({
       if (res?.success && Array.isArray(res.reviews)) {
         setReviews(res.reviews)
         const pendingCount = res.reviews.filter((r) => r.status === 'pending').length
-        if (onPendingCountChange) {
-          onPendingCountChange(pendingCount)
+        if (onPendingCountChangeRef.current) {
+          onPendingCountChangeRef.current(pendingCount)
         }
       }
     } catch (err: unknown) {
       console.error('Failed to load reviews', err)
-      if (showToast) {
-        showToast('Error Loading Reviews', 'Could not fetch testimonials.', 'error')
+      if (showToastRef.current) {
+        showToastRef.current('Error Loading Reviews', 'Could not fetch testimonials.', 'error')
       }
     } finally {
       setLoading(false)
     }
-  }, [onPendingCountChange, showToast])
+  }, [])
 
   useEffect(() => {
     loadReviews()

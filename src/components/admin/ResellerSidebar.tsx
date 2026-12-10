@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import type { AdminUserInfo } from '@/lib/adminApi'
+import { useBranding } from '@/context/BrandingContext'
 
 export type ResellerSectionId = 'applications' | 'stripe' | 'transactions' | 'reviews'
 
@@ -55,6 +56,7 @@ export default function ResellerSidebar({
   mobileOpen,
   onMobileOpenChange,
 }: ResellerSidebarProps) {
+  const { branding } = useBranding()
   const [internalMobileOpen, setInternalMobileOpen] = useState(false)
   const isDrawerOpen = mobileOpen !== undefined ? mobileOpen : internalMobileOpen
   const setDrawerOpen = (open: boolean) => {
@@ -186,20 +188,30 @@ export default function ResellerSidebar({
               {/* Drawer Top Row: Identity + Close X */}
               <div className="flex items-center justify-between pb-3 border-b border-cyan-500/20">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl p-0.5 bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-blue-500 shrink-0 shadow-[0_0_10px_rgba(0,240,255,0.4)]">
-                    <div className="w-full h-full rounded-[9px] bg-[#040819] flex items-center justify-center text-cyan-300">
-                      <Building2 className="h-4 w-4" />
+                  {branding.logoUrl ? (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-[#040819] border border-cyan-400/45 shadow-[0_0_12px_rgba(0,240,255,0.25)] shrink-0">
+                      <img
+                        src={branding.logoUrl}
+                        alt={branding.siteName || 'Brand Logo'}
+                        className="h-7 max-w-[100px] w-auto object-contain"
+                      />
                     </div>
-                  </div>
+                  ) : (
+                    <div className="w-9 h-9 rounded-xl p-0.5 bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-blue-500 shrink-0 shadow-[0_0_10px_rgba(0,240,255,0.4)]">
+                      <div className="w-full h-full rounded-[9px] bg-[#040819] flex items-center justify-center text-cyan-300">
+                        <Building2 className="h-4 w-4" />
+                      </div>
+                    </div>
+                  )}
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-white truncate flex items-center gap-1">
                       <span className="truncate">
-                        {adminUser?.name === 'Primary Gateway Administrator' ? 'Primary Admin' : (adminUser?.name || 'Reseller Gateway')}
+                        {adminUser?.name === 'Primary Gateway Administrator' ? 'Primary Admin' : (branding.isWhiteLabelDomain ? branding.siteName : adminUser?.name || 'Reseller Gateway')}
                       </span>
                       <ShieldCheck className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
                     </div>
                     <div className="text-[10px] font-mono text-cyan-300 truncate">
-                      Tenant: {resellerId}
+                      {branding.isWhiteLabelDomain ? (adminUser?.email || resellerId) : `Tenant: ${resellerId}`}
                     </div>
                   </div>
                 </div>
@@ -335,6 +347,18 @@ export default function ResellerSidebar({
         
         {/* Top: Identity Pill */}
         <div className="space-y-3">
+          {branding.logoUrl && (
+            <div className="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-[#091332] via-[#060f2b] to-[#040819] border border-cyan-400/35 flex items-center justify-between shadow-[0_0_16px_rgba(0,240,255,0.18)]">
+              <img
+                src={branding.logoUrl}
+                alt={branding.siteName || 'Brand Logo'}
+                className="h-8 max-w-[136px] w-auto object-contain drop-shadow-[0_0_10px_rgba(0,240,255,0.35)]"
+              />
+              <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/40">
+                Partner
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-3 p-3 rounded-2xl bg-gradient-to-r from-[#091332] to-[#040819] border border-cyan-500/30 shadow-[0_0_14px_rgba(0,240,255,0.15)]">
             <div className="w-10 h-10 rounded-xl p-0.5 bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-blue-500 shrink-0 shadow-[0_0_12px_rgba(0,240,255,0.45)]">
               <div className="w-full h-full rounded-[10px] bg-[#040819] flex items-center justify-center text-cyan-300">
@@ -347,12 +371,12 @@ export default function ResellerSidebar({
                   className="text-xs font-black tracking-wide text-white leading-tight break-words"
                   title={adminUser?.name || 'Reseller Gateway'}
                 >
-                  {adminUser?.name === 'Primary Gateway Administrator' ? 'Primary Gateway Admin' : (adminUser?.name || 'Reseller Gateway')}
+                  {adminUser?.name === 'Primary Gateway Administrator' ? 'Primary Gateway Admin' : (branding.isWhiteLabelDomain ? branding.siteName : adminUser?.name || 'Reseller Gateway')}
                 </span>
                 <ShieldCheck className="h-3 w-3 text-cyan-400 shrink-0" />
               </div>
               <div className="text-[10px] font-mono text-cyan-300 truncate mt-0.5">
-                Tenant: {resellerId}
+                {branding.isWhiteLabelDomain ? (adminUser?.email || resellerId) : `Tenant: ${resellerId}`}
               </div>
             </div>
           </div>

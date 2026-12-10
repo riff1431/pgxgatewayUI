@@ -84,10 +84,10 @@ export default function AdminPage() {
   // Toast State
   const [toastMessage, setToastMessage] = useState<{ title: string; desc: string; type: 'success' | 'error' } | null>(null)
 
-  const showToast = (title: string, desc: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((title: string, desc: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ title, desc, type })
     setTimeout(() => setToastMessage(null), 4500)
-  }
+  }, [])
 
   useEffect(() => {
     const handleAuthFailed = () => {
@@ -202,9 +202,15 @@ export default function AdminPage() {
         {/* Card */}
         <div className="w-full max-w-md rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/80 shadow-[0_0_30px_rgba(0,240,255,0.35)] p-8 backdrop-blur-2xl relative overflow-hidden">
           <div className="flex flex-col items-center text-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-400/60 flex items-center justify-center text-cyan-300 shadow-[0_0_15px_rgba(0,240,255,0.3)]">
-              <ShieldCheck className="h-8 w-8 drop-shadow-[0_0_10px_rgba(0,240,255,0.8)]" />
-            </div>
+            {branding.logoUrl ? (
+              <div className="px-4 py-2 rounded-2xl bg-[#040819]/80 border border-cyan-400/35 shadow-[0_0_18px_rgba(0,240,255,0.2)]">
+                <Logo size="lg" />
+              </div>
+            ) : (
+              <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 border border-cyan-400/60 flex items-center justify-center text-cyan-300 shadow-[0_0_15px_rgba(0,240,255,0.3)]">
+                <ShieldCheck className="h-8 w-8 drop-shadow-[0_0_10px_rgba(0,240,255,0.8)]" />
+              </div>
+            )}
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">
                 {branding.isWhiteLabelDomain ? `${branding.siteName} Reseller Desk` : 'Partner Underwriting Desk'}
@@ -405,7 +411,7 @@ export default function AdminPage() {
             <UnderwritingDesk
               isSuperAdmin={isSuperAdminUser}
               onShowToast={showToast}
-              onStatsChange={(newStats) => setStats(newStats)}
+              onStatsChange={setStats}
             />
           )}
 
