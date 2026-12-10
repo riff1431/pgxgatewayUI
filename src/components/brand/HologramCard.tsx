@@ -1,9 +1,19 @@
+import { useBranding } from '@/context/BrandingContext'
+
 interface HologramCardProps {
   className?: string
   size?: 'sm' | 'md' | 'lg'
 }
 
 export default function HologramCard({ className = '', size = 'md' }: HologramCardProps) {
+  const { branding } = useBranding()
+  const isSgxBrand =
+    String(branding?.siteName || '').toLowerCase().includes('sgx') ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname.toLowerCase().includes('sgx') ||
+        window.location.search.toLowerCase().includes('sgx')))
+  const brandLabel = isSgxBrand ? 'SGX Gateway' : branding?.siteName || 'PGX Gateway'
+  const cardImgSrc = isSgxBrand ? '/hologram-card-3d-sgx.jpg' : '/hologram-card-3d.png'
   const sizeClasses = {
     sm: 'max-w-[240px] xs:max-w-[280px] sm:max-w-[300px]',
     md: 'max-w-[280px] xs:max-w-[320px] sm:max-w-[390px] lg:max-w-[430px]',
@@ -24,8 +34,8 @@ export default function HologramCard({ className = '', size = 'md' }: HologramCa
         <div className="relative rounded-[1.35rem] overflow-hidden bg-[#03081b]">
           {/* Authentic 3D Holographic Card + Earth Globe Illustration */}
           <img
-            src="/hologram-card-3d.png"
-            alt="PGX Gateway 3D Holographic Card & Global Earth Network"
+            src={cardImgSrc}
+            alt={`${brandLabel} 3D Holographic Card & Global Earth Network`}
             className="w-full h-auto object-cover transform transition-transform duration-700 group-hover:scale-105"
             loading="lazy"
           />

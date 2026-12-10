@@ -10,6 +10,7 @@ import Step1Account from '@/components/registration/Step1Account'
 import Step2Business from '@/components/registration/Step2Business'
 import Step3Verification from '@/components/registration/Step3Verification'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 
 export default function RegistrationPage() {
@@ -17,7 +18,20 @@ export default function RegistrationPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, merchant, addToast, refreshMerchant } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
+
+  const resellerParam = (searchParams.get('reseller') || '').toLowerCase()
+  const isSgxBrand =
+    resellerParam.includes('sgx') ||
+    (typeof window !== 'undefined' && window.location.hostname.toLowerCase().includes('sgx')) ||
+    String(branding?.siteName || '').toLowerCase().includes('sgx')
+  const effectiveBrandName =
+    branding?.siteName && branding.siteName !== 'PGX Gateway'
+      ? branding.siteName
+      : isSgxBrand
+      ? 'SGX Gateway'
+      : 'PGX Gateway'
 
   // Detect dedicated sign in mode via route (/login or ?mode=signin)
   const isSignInRoute = location.pathname === '/login' || searchParams.get('mode') === 'signin'
@@ -120,7 +134,9 @@ export default function RegistrationPage() {
               {isSignInRoute ? t('registration.titleSignIn') : t('registration.titleReg')}
             </h1>
             <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
-              {isSignInRoute ? t('registration.descSignIn') : t('registration.descReg')}
+              {isSignInRoute
+                ? t('registration.descSignIn')
+                : t('registration.descReg').replace(/PGX\s*Gateway/gi, effectiveBrandName)}
             </p>
           </div>
 

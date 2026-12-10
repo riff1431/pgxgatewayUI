@@ -1,6 +1,18 @@
 import { Check } from 'lucide-react'
+import { useBranding } from '@/context/BrandingContext'
 
 export default function LaptopVisual({ className = '' }: { className?: string }) {
+  const { branding } = useBranding()
+  const rawName = String(branding?.siteName || '').trim()
+  const isSgxHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname.toLowerCase().includes('sgx') ||
+      window.location.search.toLowerCase().includes('sgx'))
+  const effectiveName = rawName && rawName !== 'PGX Gateway' ? rawName : isSgxHost ? 'SGX Gateway' : 'PGX Gateway'
+  const parts = effectiveName.split(/\s+/).filter(Boolean)
+  const topLabel = (parts[0] || 'PGX').toUpperCase()
+  const subLabel = (parts.slice(1).join(' ') || 'GATEWAY').toUpperCase()
+
   return (
     <div className={`relative select-none ${className}`}>
       {/* Ambient Floor Glow */}
@@ -24,10 +36,10 @@ export default function LaptopVisual({ className = '' }: { className?: string })
             <div className="absolute inset-0 bg-radial from-cyan-500/15 via-purple-500/10 to-transparent" />
             
             <div className="text-sm font-black italic tracking-wider text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.7)] z-10">
-              PGX
+              {topLabel}
             </div>
             <div className="text-[7px] font-bold tracking-[0.25em] text-cyan-400 -mt-0.5 z-10">
-              GATEWAY
+              {subLabel}
             </div>
           </div>
         </div>
