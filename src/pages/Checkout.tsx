@@ -43,9 +43,13 @@ export default function Checkout() {
   const [merchantProfile, setMerchantProfile] = useState<PublicMerchantProfile | null>(null)
   const [selectedGateway, setSelectedGateway] = useState<PublicMerchantProfile['defaultGateway'] | ''>('')
   const [profileLoading, setProfileLoading] = useState(false)
-  const [customerName, setCustomerName] = useState('')
-  const [customerEmail, setCustomerEmail] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerName, setCustomerName] = useState(() => searchParams.get('name') || '')
+  const [customerEmail, setCustomerEmail] = useState(() => searchParams.get('email') || '')
+  const [customerPhone, setCustomerPhone] = useState(() => searchParams.get('phone') || '')
+  const customProductNameParam = searchParams.get('productName') || ''
+  const customSuccessUrlParam = searchParams.get('successUrl') || ''
+  const customCancelUrlParam = searchParams.get('cancelUrl') || ''
+  const customBridgeParam = searchParams.get('bridge') || ''
   const [isProcessing, setIsProcessing] = useState(false)
   const [dismissedCancelled, setDismissedCancelled] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -134,8 +138,15 @@ export default function Checkout() {
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim() || undefined,
         marketingConsent: false,
-        productName: merchantProfile ? `${merchantProfile.businessName} Purchase` : `Order #${orderIdParam}`,
-        bridge: selectedGateway || undefined,
+        productName:
+          customProductNameParam ||
+          (merchantProfile ? `${merchantProfile.businessName} Purchase` : `Order #${orderIdParam}`),
+        ...(/^https?:\/\//i.test(customSuccessUrlParam) ? { successUrl: customSuccessUrlParam } : {}),
+        ...(/^https?:\/\//i.test(customCancelUrlParam) ? { cancelUrl: customCancelUrlParam } : {}),
+        bridge:
+          selectedGateway ||
+          (customBridgeParam as PublicMerchantProfile['defaultGateway'] | undefined) ||
+          undefined,
       })
 
       if (res.checkoutUrl) {
