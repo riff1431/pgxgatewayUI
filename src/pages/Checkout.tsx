@@ -22,10 +22,12 @@ import {
 import { Input } from '@/components/ui/input'
 import GatewayOptionSelector from '@/components/checkout/GatewayOptionSelector'
 import { checkoutApi, type PublicMerchantProfile } from '@/lib/checkoutApi'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 
 export default function Checkout() {
   const { t } = useTranslation()
+  const { branding } = useBranding()
   const [searchParams] = useSearchParams()
 
   const refParam = searchParams.get('ref') || ''
@@ -44,7 +46,6 @@ export default function Checkout() {
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
-  const [marketingConsent, setMarketingConsent] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [dismissedCancelled, setDismissedCancelled] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -96,8 +97,7 @@ export default function Checkout() {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim() || undefined,
-        marketingConsent,
-        consentTextVersion: 'v1_checkout_optin',
+        marketingConsent: false,
         productName: merchantProfile ? `${merchantProfile.businessName} Purchase` : `Order #${orderIdParam}`,
         bridge: selectedGateway || undefined,
       })
@@ -122,7 +122,8 @@ export default function Checkout() {
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <Button asChild variant="ghost" size="sm" className="gap-2 text-slate-300 hover:text-white">
           <Link to="/">
-            <ArrowLeft className="h-4 w-4" /> {t('checkout.backToPgx')}
+            <ArrowLeft className="h-4 w-4" />{' '}
+            {branding.isWhiteLabelDomain ? `Back to ${branding.siteName}` : t('checkout.backToPgx')}
           </Link>
         </Button>
         <div className="flex items-center gap-2">
@@ -228,7 +229,9 @@ export default function Checkout() {
                   )}
                 </CardTitle>
                 <CardDescription className="text-slate-400 text-xs">
-                  {t('checkout.routedSub', { orderId: orderIdParam })}
+                  {branding.isWhiteLabelDomain
+                    ? `Order #${orderIdParam} • Routed via ${branding.siteName} Infrastructure`
+                    : t('checkout.routedSub', { orderId: orderIdParam })}
                 </CardDescription>
               </div>
               <div className="text-start sm:text-end flex sm:flex-col items-baseline sm:items-end justify-between sm:justify-start gap-2 pt-1 sm:pt-0 border-t border-cyan-500/10 sm:border-t-0">
@@ -291,7 +294,7 @@ export default function Checkout() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300">
-                  {t('checkout.receiptEmailLabel')} <span className="text-red-400">*</span>
+                  Email Address <span className="text-red-400">*</span>
                 </label>
                 <Input
                   type="email"
@@ -318,22 +321,6 @@ export default function Checkout() {
                   className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
                 />
               </div>
-
-              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#060c24]/80 border border-cyan-500/20 text-[11px] text-slate-300 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={marketingConsent}
-                  onChange={(e) => setMarketingConsent(e.target.checked)}
-                  className="mt-0.5 accent-cyan-400 cursor-pointer shrink-0"
-                />
-                <span>
-                  I agree to receive promotional updates and offers from the merchant &amp; partner network (optional; your payment receipt details remain subject to our{' '}
-                  <a href="/support" target="_blank" rel="noreferrer" className="text-cyan-300 underline">
-                    Privacy Notice
-                  </a>
-                  ).
-                </span>
-              </label>
             </div>
           </CardContent>
 

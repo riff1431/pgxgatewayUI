@@ -31,7 +31,6 @@ export default function PayLinkPage() {
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
-  const [marketingConsent, setMarketingConsent] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [dismissedCancelled, setDismissedCancelled] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -76,7 +75,7 @@ export default function PayLinkPage() {
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
         customerPhone: customerPhone.trim(),
-        marketingConsent,
+        marketingConsent: false,
         bridge: selectedGateway || undefined,
       })
       if (res.checkoutUrl) {
@@ -250,7 +249,7 @@ export default function PayLinkPage() {
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-300">
-                      {t('payLink.receiptEmailLabel')} <span className="text-red-400">*</span>
+                      Email Address <span className="text-red-400">*</span>
                     </label>
                     <Input
                       type="email"
@@ -277,18 +276,6 @@ export default function PayLinkPage() {
                       className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
                     />
                   </div>
-
-                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#060c24]/80 border border-cyan-500/20 text-[11px] text-slate-300 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={marketingConsent}
-                      onChange={(e) => setMarketingConsent(e.target.checked)}
-                      className="mt-0.5 accent-cyan-400 cursor-pointer shrink-0"
-                    />
-                    <span>
-                      I agree to receive promotional updates and offers (optional).
-                    </span>
-                  </label>
                 </div>
               </>
             )}
