@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import { Code2, Sparkles, AlertTriangle, CheckCircle2, X, ShieldCheck, Clock } from 'lucide-react'
 import ApplicationStatusCard from '@/components/dashboard/ApplicationStatusCard'
 import ProcessingOfferCard from '@/components/dashboard/ProcessingOfferCard'
@@ -24,9 +24,13 @@ import MerchantTransactionsTab from '@/components/dashboard/tabs/MerchantTransac
 import PaymentLinksTab from '@/components/dashboard/tabs/PaymentLinksTab'
 
 export default function DashboardPage() {
-  const { merchant } = useAuth()
+  const { merchant, isAuthenticated, isLoading } = useAuth()
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
+
+  if (!isLoading && !isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
 
   const displayName = merchant?.fullName
     ? merchant.fullName.split(' ')[0]

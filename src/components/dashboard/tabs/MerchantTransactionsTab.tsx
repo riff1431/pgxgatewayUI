@@ -123,12 +123,21 @@ export default function MerchantTransactionsTab() {
 
     try {
       const token = getStoredToken()
+      if (!token) {
+        setError('Please sign in to view your transactions.')
+        setLoading(false)
+        setRefreshing(false)
+        return
+      }
       const res = await fetch(`${API_BASE}/merchants/transactions`, {
         headers: {
-          Authorization: token ? `Bearer ${token}` : '',
+          Authorization: `Bearer ${token}`,
         },
       })
 
+      if (res.status === 401) {
+        throw new Error('Your session has expired. Please sign in again.')
+      }
       if (!res.ok) {
         throw new Error(t('dashboard.transactionsTab.errLoad', { status: res.status }))
       }
