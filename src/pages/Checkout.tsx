@@ -79,8 +79,9 @@ export default function Checkout() {
 
   const handlePayment = async () => {
     setActionError(null)
-    if (!customerName.trim() || !customerEmail.trim() || !customerEmail.includes('@')) {
-      setActionError('Please enter your full name and a valid email address before proceeding.')
+    const phoneDigits = customerPhone.replace(/\D/g, '')
+    if (!customerName.trim() || !customerEmail.trim() || !customerEmail.includes('@') || phoneDigits.length < 7) {
+      setActionError('Please enter your full name, a valid email address, and a valid phone number before proceeding.')
       return
     }
     setDismissedCancelled(true)
@@ -305,10 +306,11 @@ export default function Checkout() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300">
-                  Phone Number <span className="text-slate-500 font-normal">(Optional)</span>
+                  Phone Number <span className="text-red-400">*</span>
                 </label>
                 <Input
                   type="tel"
+                  required
                   dir="ltr"
                   placeholder="+1 555 000 0000"
                   value={customerPhone}

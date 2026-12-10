@@ -28,7 +28,10 @@ export default function PayLinkPage() {
     NonNullable<PublicPaymentLinkData['merchant']>['defaultGateway'] | ''
   >('')
   const [loading, setLoading] = useState(true)
+  const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
+  const [customerPhone, setCustomerPhone] = useState('')
+  const [marketingConsent, setMarketingConsent] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
   const [dismissedCancelled, setDismissedCancelled] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -61,11 +64,19 @@ export default function PayLinkPage() {
   const handleProceedToPay = async () => {
     if (!slug) return
     setActionError(null)
+    const phoneDigits = customerPhone.replace(/\D/g, '')
+    if (!customerName.trim() || !customerEmail.trim() || !customerEmail.includes('@') || phoneDigits.length < 7) {
+      setActionError('Please enter your full name, a valid email address, and a valid phone number before proceeding.')
+      return
+    }
     setDismissedCancelled(true)
     setIsProcessing(true)
     try {
       const res = await checkoutApi.createPaymentLinkCheckout(slug, {
-        customerEmail: customerEmail.trim() || undefined,
+        customerName: customerName.trim(),
+        customerEmail: customerEmail.trim(),
+        customerPhone: customerPhone.trim(),
+        marketingConsent,
         bridge: selectedGateway || undefined,
       })
       if (res.checkoutUrl) {
@@ -222,18 +233,62 @@ export default function PayLinkPage() {
                   selected={selectedGateway}
                   onSelect={setSelectedGateway}
                 />
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-300">
-                    {t('payLink.receiptEmailLabel')}
+                <div className="space-y-3 pt-1">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-300">
+                      Full Name <span className="text-red-400">*</span>
+                    </label>
+                    <Input
+                      type="text"
+                      required
+                      placeholder="John Doe"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-300">
+                      {t('payLink.receiptEmailLabel')} <span className="text-red-400">*</span>
+                    </label>
+                    <Input
+                      type="email"
+                      required
+                      dir="ltr"
+                      placeholder={t('payLink.receiptEmailPlaceholder')}
+                      value={customerEmail}
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-300">
+                      Phone Number <span className="text-red-400">*</span>
+                    </label>
+                    <Input
+                      type="tel"
+                      required
+                      dir="ltr"
+                      placeholder="+1 555 000 0000"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
+                    />
+                  </div>
+
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#060c24]/80 border border-cyan-500/20 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={marketingConsent}
+                      onChange={(e) => setMarketingConsent(e.target.checked)}
+                      className="mt-0.5 accent-cyan-400 cursor-pointer shrink-0"
+                    />
+                    <span>
+                      I agree to receive promotional updates and offers (optional).
+                    </span>
                   </label>
-                  <Input
-                    type="email"
-                    dir="ltr"
-                    placeholder={t('payLink.receiptEmailPlaceholder')}
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="bg-[#060c24] border-cyan-500/40 text-white placeholder-slate-500 text-base sm:text-sm min-h-[44px]"
-                  />
                 </div>
               </>
             )}
