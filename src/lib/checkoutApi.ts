@@ -45,9 +45,16 @@ export interface PublicPaymentLinkData {
 
 export interface CheckoutSessionStatus {
   success: boolean
-  status?: 'pending' | 'succeeded' | 'failed' | 'refunded'
+  status?: 'pending' | 'completed' | 'succeeded' | 'failed' | 'refunded'
+  paymentRef?: string
+  transactionId?: string
+  orderId?: string
+  grossAmount?: number
+  currency?: string
   transaction?: {
     transactionId: string
+    paymentRef?: string
+    orderId?: string
     grossAmount: number
     currency: string
     status: string

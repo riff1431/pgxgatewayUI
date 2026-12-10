@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import GatewayOptionSelector from '@/components/checkout/GatewayOptionSelector'
-import { checkoutApi, type PublicMerchantProfile } from '@/lib/checkoutApi'
+import { checkoutApi, type CheckoutSessionStatus, type PublicMerchantProfile } from '@/lib/checkoutApi'
 import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 
@@ -52,6 +52,42 @@ export default function Checkout() {
   const checkoutError =
     actionError ?? (!dismissedCancelled && statusParam === 'cancelled' ? t('checkout.cancelledMsg') : null)
   const paidSuccess = statusParam === 'success'
+  const [settledSession, setSettledSession] = useState<CheckoutSessionStatus | null>(null)
+  const [sessionLoading, setSessionLoading] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const loadSession = async () => {
+      if (!paidSuccess || !sessionIdParam) return
+      setSessionLoading(true)
+      try {
+        const res = await checkoutApi.getSessionStatus(sessionIdParam)
+        if (active && res?.success) {
+          setSettledSession(res)
+        }
+      } catch {
+        // Fallback to URL query params if session lookup fails
+      } finally {
+        if (active) setSessionLoading(false)
+      }
+    }
+    void loadSession()
+    return () => {
+      active = false
+    }
+  }, [paidSuccess, sessionIdParam])
+
+  const hasExplicitUrlAmount = Boolean(searchParams.get('amount')) && !isNaN(amountParam) && amountParam > 0
+  const resolvedAmount =
+    settledSession?.transaction?.grossAmount ??
+    settledSession?.grossAmount ??
+    (hasExplicitUrlAmount ? amountParam : null)
+  const resolvedCurrency =
+    (settledSession?.transaction?.currency || settledSession?.currency || currencyParam).toUpperCase()
+  const resolvedOrderId =
+    settledSession?.transaction?.orderId || settledSession?.orderId || orderIdParam
+  const resolvedReceiptRef =
+    settledSession?.transaction?.transactionId || settledSession?.transactionId || sessionIdParam
 
   useEffect(() => {
     let active = true
@@ -131,7 +167,8 @@ export default function Checkout() {
             <Lock className="h-3 w-3 text-cyan-400" /> {t('checkout.badgeEncrypted')}
           </Badge>
           <Badge variant="outline" className="text-xs gap-1 border-emerald-500/40 text-emerald-300 bg-emerald-950/40">
-            <ShieldCheck className="h-3 w-3 text-emerald-400" /> {t('checkout.badgeRail')}
+            <ShieldCheck className="h-3 w-3 text-emerald-400" />{' '}
+            {branding.isWhiteLabelDomain ? `${branding.siteName} Verified` : 'Verified Checkout'}
           </Badge>
         </div>
       </div>
@@ -147,7 +184,7 @@ export default function Checkout() {
               {t('checkout.successTitle')}
             </CardTitle>
             <CardDescription className="text-slate-300 text-xs">
-              {t('checkout.successDesc')}
+              Your payment has been confirmed. Please keep your order reference for your records.
             </CardDescription>
           </CardHeader>
 
@@ -160,36 +197,29 @@ export default function Checkout() {
                 </span>
               </div>
               <div className="flex justify-between items-center text-slate-400">
-                <span>{t('checkout.merchantRefLabel')}</span>
-                <span dir="ltr" className="font-mono text-cyan-300 font-bold">
-                  {refParam || '—'}
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-slate-400">
                 <span>{t('checkout.orderRefLabel')}</span>
                 <span dir="ltr" className="font-mono text-slate-200">
-                  {orderIdParam}
+                  {resolvedOrderId}
                 </span>
               </div>
-              {sessionIdParam && (
+              {resolvedReceiptRef && (
                 <div className="flex justify-between items-center text-slate-400">
-                  <span>{t('checkout.stripeSessionLabel')}</span>
-                  <span dir="ltr" className="font-mono text-[10px] text-slate-400 truncate max-w-[200px]">
-                    {sessionIdParam}
+                  <span>Receipt Reference</span>
+                  <span dir="ltr" className="font-mono text-[10px] text-slate-300 truncate max-w-[200px]">
+                    {resolvedReceiptRef}
                   </span>
                 </div>
               )}
               <div className="border-t border-slate-700/60 pt-2 flex justify-between items-center">
                 <span className="font-bold text-slate-200">{t('checkout.totalChargedLabel')}</span>
                 <span dir="ltr" className="text-lg font-black text-emerald-400">
-                  ${amount.toFixed(2)} {currencyParam}
+                  {resolvedAmount !== null
+                    ? `$${Number(resolvedAmount).toFixed(2)} ${resolvedCurrency}`
+                    : sessionLoading
+                      ? 'Confirming...'
+                      : 'Confirmed'}
                 </span>
               </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-cyan-300 text-[11px] flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-cyan-400" />
-              <span>{t('checkout.feesSplitNote')}</span>
             </div>
           </CardContent>
 
