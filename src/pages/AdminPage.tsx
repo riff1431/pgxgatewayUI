@@ -247,7 +247,7 @@ export default function AdminPage() {
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                  placeholder={'\u2022'.repeat(8)}
                   className="w-full rounded-xl border border-cyan-500/40 bg-[#060c24] px-4 py-2.5 pr-10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400"
                 />
                 <button

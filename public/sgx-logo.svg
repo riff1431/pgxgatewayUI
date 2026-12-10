@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 120" fill="none">
   <defs>
     <linearGradient id="sgx-blue" x1="0%" y1="100%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#00D2FF" />
@@ -13,30 +13,28 @@
 
   <!-- Upper orbiting swoosh -->
   <path
-    d="M126 26 C188 2, 294 6, 304 42 C309 58, 296 76, 274 88 C290 70, 296 52, 288 38 C278 20, 198 15, 126 26 Z"
+    d="M112 26 C174 2, 272 6, 282 42 C287 58, 274 76, 252 88 C268 70, 274 52, 266 38 C256 20, 184 15, 112 26 Z"
     fill="url(#sgx-blue)"
   />
 
   <!-- Lower orbiting swoosh -->
   <path
-    d="M214 96 C152 118, 56 112, 48 80 C44 65, 58 50, 78 40 C62 56, 58 70, 66 82 C76 98, 146 102, 214 96 Z"
+    d="M198 96 C138 118, 48 112, 40 80 C36 65, 50 50, 70 40 C54 56, 50 70, 58 82 C68 98, 132 102, 198 96 Z"
     fill="url(#sgx-blue)"
   />
 
-  <!-- SGX Wordmark (skewed bold geometric lettering matching SGX identity) -->
-  <g transform="translate(24, 83) skewX(-14)">
+  <!-- Unified SGX Wordmark -->
+  <g transform="translate(22, 83) skewX(-14)">
     <text
       x="0"
       y="0"
       font-family="Inter, 'Segoe UI', Arial, sans-serif"
       font-weight="900"
       font-size="68"
-      letter-spacing="4"
+      letter-spacing="1"
       fill="url(#sgx-white)"
     >SG</text>
-    <!-- Dark navy/white X base -->
-    <path d="M122 -50 L146 -50 L198 0 L174 0 Z" fill="url(#sgx-white)" />
-    <!-- Signature electric blue rising slash of X -->
-    <path d="M174 -50 L204 -50 L146 0 L116 0 Z" fill="url(#sgx-blue)" />
+    <path d="M104 -50 L128 -50 L178 0 L154 0 Z" fill="url(#sgx-white)" />
+    <path d="M154 -50 L184 -50 L128 0 L98 0 Z" fill="url(#sgx-blue)" />
   </g>
 </svg>

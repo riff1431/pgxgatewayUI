@@ -16,6 +16,7 @@ import {
 import Logo from '@/components/brand/Logo'
 import LanguageSwitcher from '@/components/layout/LanguageSwitcher'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import type { TranslationKey } from '@/i18n/locales/en'
 
@@ -39,8 +40,10 @@ const NAV_ITEMS: NavItem[] = [
 export default function Navbar({ isDashboard = false }: NavbarProps) {
   const location = useLocation()
   const { merchant, unreadCount, isAuthenticated } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const visibleNavItems = branding.isWhiteLabelDomain ? [] : NAV_ITEMS
   const merchantName = merchant?.fullName ? merchant.fullName.split(' ')[0] : 'Merchant'
 
   return (
@@ -50,8 +53,9 @@ export default function Navbar({ isDashboard = false }: NavbarProps) {
         <Logo />
 
         {/* Desktop Navigation Links */}
+        {visibleNavItems.length > 0 && (
         <nav className="hidden md:flex items-center gap-1 lg:gap-2">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon
             const isActive = location.pathname === item.path
 
@@ -76,6 +80,7 @@ export default function Navbar({ isDashboard = false }: NavbarProps) {
             )
           })}
         </nav>
+        )}
 
         {/* Right CTA / Auth Area + Language Switcher */}
         <div className="flex items-center gap-2 sm:gap-3">
@@ -156,8 +161,9 @@ export default function Navbar({ isDashboard = false }: NavbarProps) {
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden bg-[#040819]/98 border-b border-cyan-500/30 px-4 py-4 space-y-3 backdrop-blur-2xl shadow-[0_20px_40px_rgba(0,0,0,0.85)] animate-fade-in">
+          {visibleNavItems.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            {NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon
               const isActive = location.pathname === item.path
 
@@ -178,6 +184,7 @@ export default function Navbar({ isDashboard = false }: NavbarProps) {
               )
             })}
           </div>
+          )}
 
           <div className="pt-2 border-t border-slate-800 flex flex-col gap-2">
             {!isAuthenticated ? (
