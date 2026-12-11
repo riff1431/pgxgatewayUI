@@ -3,8 +3,21 @@ import { adminApi, type SystemConfigData } from '@/lib/adminApi'
 
 interface BrandingContextType {
   branding: SystemConfigData
+  isBrandingReady: boolean
   updateLocalBranding: (newConfig: Partial<SystemConfigData>) => void
   refreshBranding: () => Promise<void>
+}
+
+const PRIMARY_PGX_HOSTS = new Set(['pgxgateway.com', 'www.pgxgateway.com', 'localhost', '127.0.0.1'])
+
+function getHostnameLower(): string {
+  if (typeof window === 'undefined') return ''
+  return window.location.hostname.toLowerCase()
+}
+
+function isCustomWhiteLabelHost(): boolean {
+  const host = getHostnameLower()
+  return Boolean(host && !PRIMARY_PGX_HOSTS.has(host))
 }
 
 const defaultBranding: SystemConfigData = {
@@ -17,14 +30,31 @@ const defaultBranding: SystemConfigData = {
   supportWhatsapp: '+1 (437) 577-8785',
 }
 
+function getInitialBranding(): SystemConfigData {
+  if (!isCustomWhiteLabelHost()) return defaultBranding
+  const host = getHostnameLower()
+  return {
+    siteName: host.includes('sgx') ? 'SGX Gateway' : '',
+    logoUrl: '',
+    faviconUrl: '',
+    supportEmail: '',
+    supportPhone: '',
+    supportTelegram: '',
+    supportWhatsapp: '',
+    isWhiteLabelDomain: true,
+  }
+}
+
 const BrandingContext = createContext<BrandingContextType>({
   branding: defaultBranding,
+  isBrandingReady: true,
   updateLocalBranding: () => {},
   refreshBranding: async () => {},
 })
 
 export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [branding, setBranding] = useState<SystemConfigData>(defaultBranding)
+  const [branding, setBranding] = useState<SystemConfigData>(getInitialBranding)
+  const [isBrandingReady, setIsBrandingReady] = useState<boolean>(() => !isCustomWhiteLabelHost())
 
   const refreshBranding = async () => {
     try {
@@ -47,6 +77,10 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       } catch {
         // Fallback
+      } finally {
+        if (isSubscribed) {
+          setIsBrandingReady(true)
+        }
       }
     }
     void load()
@@ -85,7 +119,7 @@ export const BrandingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }
 
   return (
-    <BrandingContext.Provider value={{ branding, updateLocalBranding, refreshBranding }}>
+    <BrandingContext.Provider value={{ branding, isBrandingReady, updateLocalBranding, refreshBranding }}>
       {children}
     </BrandingContext.Provider>
   )

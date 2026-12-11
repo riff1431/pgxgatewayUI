@@ -28,11 +28,20 @@ const SuperAdminPage = lazy(() => import('@/pages/SuperAdminPage'))
 
 function AppContent() {
   const location = useLocation()
-  const { branding } = useBranding()
+  const { branding, isBrandingReady } = useBranding()
   const isWhiteLabel = Boolean(branding.isWhiteLabelDomain)
   const isDashboard = location.pathname.startsWith('/dashboard')
   const isAdmin = location.pathname.startsWith('/admin')
   const isSuperAdmin = location.pathname.startsWith('/super-admin')
+
+  if (!isBrandingReady) {
+    return (
+      <div className="min-h-screen bg-[#040714] text-slate-100 flex flex-col font-sans relative overflow-x-clip">
+        <div className="fixed inset-0 cyber-grid-floor opacity-35 pointer-events-none -z-20" />
+        <PageLoader />
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#040714] text-slate-100 flex flex-col font-sans relative overflow-x-clip">
