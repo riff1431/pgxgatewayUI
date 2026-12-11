@@ -610,8 +610,13 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
 
                       {/* Customer / Order */}
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <div className="text-white font-medium truncate max-w-[150px]">{txn.customerEmail || 'Guest'}</div>
-                        <div className="text-[10px] text-slate-400 truncate max-w-[150px]">
+                        <div className="text-white font-medium truncate max-w-[160px]">{txn.customerEmail || 'Guest'}</div>
+                        {txn.customerPhone && (
+                          <div className="text-[10px] text-cyan-300 font-mono truncate max-w-[160px]">
+                            {txn.customerPhone}
+                          </div>
+                        )}
+                        <div className="text-[10px] text-slate-400 truncate max-w-[160px]">
                           {txn.orderId || 'Direct Payment'}
                         </div>
                       </td>

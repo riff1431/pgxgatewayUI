@@ -486,6 +486,7 @@ export interface TransactionItem {
   }
   customerEmail?: string
   customerName?: string
+  customerPhone?: string
   orderId?: string
   createdAt: string
   updatedAt: string
