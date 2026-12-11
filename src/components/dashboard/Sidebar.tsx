@@ -17,7 +17,9 @@ import {
   X
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { isSgxTenant } from '@/lib/utils'
 
 interface SidebarProps {
   className?: string
@@ -30,12 +32,19 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const navigate = useNavigate()
   const { merchant, unreadCount, logout, offer } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
   const hasNewOffer = Boolean(offer?.isAvailable && !offer?.accepted)
 
   const currentTab = controlledTab !== undefined ? controlledTab : internalTab
 
-  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger)
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
+  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger) || isSgx
 
   const navItems = [
     { id: 'dashboard', label: t('dashboard.sidebar.dashboard'), icon: Home },

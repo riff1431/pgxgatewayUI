@@ -9,8 +9,10 @@ import HologramCard from '@/components/brand/HologramCard'
 import SetupPaymentModal from '@/components/dashboard/SetupPaymentModal'
 import MonthlyMaintenanceModal from '@/components/dashboard/MonthlyMaintenanceModal'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { resolveSetupFeeAmount } from '@/lib/setupFee'
+import { isSgxTenant } from '@/lib/utils'
 
 // Dedicated Tab Views
 import ApplicationTab from '@/components/dashboard/tabs/ApplicationTab'
@@ -25,6 +27,7 @@ import PaymentLinksTab from '@/components/dashboard/tabs/PaymentLinksTab'
 
 export default function DashboardPage() {
   const { merchant, isAuthenticated, isLoading } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -36,7 +39,13 @@ export default function DashboardPage() {
     ? merchant.fullName.split(' ')[0]
     : t('dashboard.layout.defaultMerchantName')
 
-  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger)
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
+  const hideOfferAndLedger = Boolean(merchant?.hideOfferAndLedger) || isSgx
 
   // Derive active tab from searchParams (default: 'dashboard')
   const validTabs = hideOfferAndLedger

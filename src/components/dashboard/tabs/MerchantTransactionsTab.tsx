@@ -18,7 +18,9 @@ import {
 } from 'lucide-react'
 import { getStoredToken } from '@/lib/api'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
+import { isSgxTenant } from '@/lib/utils'
 import { classifyFailedTransaction } from '@/lib/transactionStatus'
 
 interface TransactionItem {
@@ -80,7 +82,14 @@ const API_BASE =
 
 export default function MerchantTransactionsTab() {
   const { merchant } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
   const isArxo = merchant?.resellerId === 'ARXO' || merchant?.refId?.startsWith('ARXO-')
   const defaultTier = merchant?.tier || (merchant?.offer?.rate?.includes('15') || merchant?.offer?.setupFee?.includes('2500') ? 2 : 1)
   const [resolvedTerms, setResolvedTerms] = useState<{
@@ -101,7 +110,7 @@ export default function MerchantTransactionsTab() {
   const [activeView, setActiveView] = useState<'transactions' | 'deposits'>('transactions')
   const [copiedPayoutId, setCopiedPayoutId] = useState<string | null>(null)
   const [apiHideLedger, setApiHideLedger] = useState(false)
-  const hideLedger = Boolean(merchant?.hideOfferAndLedger || apiHideLedger)
+  const hideLedger = Boolean(merchant?.hideOfferAndLedger || apiHideLedger || isSgx)
   const [metrics, setMetrics] = useState<TransactionMetrics>({
     totalGross: 0,
     totalNet: 0,
