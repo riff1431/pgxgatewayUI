@@ -336,7 +336,7 @@ export default function AdminPage() {
 
       {/* Mobile Header Bar */}
       <div className="block lg:hidden sticky top-3 z-30 mb-4">
-        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/80 shadow-[0_0_20px_rgba(0,240,255,0.2)] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/80 shadow-[0_0_20px_rgba(0,240,255,0.2)]">
           <div className="flex items-center gap-2.5 min-w-0">
             <Logo className="h-6 w-auto" />
             <div className="min-w-0">
@@ -351,7 +351,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-xs shadow-[0_0_15px_rgba(0,240,255,0.4)] cursor-pointer"
+              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-black text-xs shadow-[0_0_15px_rgba(0,240,255,0.4)] cursor-pointer active:scale-95 transition-transform touch-manipulation"
             >
               <Menu className="h-4 w-4" />
               <span>Menu</span>
