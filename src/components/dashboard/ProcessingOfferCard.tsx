@@ -1,16 +1,26 @@
 import { useState } from 'react'
 import { Tag, Check, ShieldCheck, X, Clock, Zap, CreditCard } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { isSetupAlreadyPaidOrWaived, resolveSetupFeeAmount } from '@/lib/setupFee'
+import { isSgxTenant } from '@/lib/utils'
 import SetupPaymentModal from './SetupPaymentModal'
 
 export default function ProcessingOfferCard({ className = '' }: { className?: string }) {
   const { offer, acceptOffer, merchant } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
   const [showModal, setShowModal] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [accepting, setAccepting] = useState(false)
+
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
 
   const isAvailable = Boolean(offer?.isAvailable && offer.rate)
   const isAccepted = Boolean(offer?.accepted)
@@ -116,8 +126,8 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
           )}
         </div>
 
-        {/* Metrics Row (4 Responsive Chambers - perfectly adaptable to any screen width) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 py-4">
+        {/* Metrics Row (SGX: 3 Chambers in 1 row without Volume; Standard: 4 Chambers) */}
+        <div className={`grid ${isSgx ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'} gap-2.5 sm:gap-3 py-4`}>
           
           {/* Rate Chamber */}
           <div className="p-2.5 sm:p-3 rounded-2xl bg-[#091332]/70 border border-cyan-500/25 flex flex-col items-center justify-center text-center shadow-[inset_0_0_10px_rgba(0,240,255,0.05)] hover:border-cyan-400/50 transition-all min-w-0">
@@ -132,7 +142,8 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
             </div>
           </div>
 
-          {/* Volume Chamber */}
+          {/* Volume Chamber (hidden for SGX white-label) */}
+          {!isSgx && (
           <div className="p-2.5 sm:p-3 rounded-2xl bg-[#091332]/70 border border-cyan-500/25 flex flex-col items-center justify-center text-center shadow-[inset_0_0_10px_rgba(0,240,255,0.05)] hover:border-cyan-400/50 transition-all min-w-0">
             <div className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider truncate w-full">
               {t('dashboard.offerCard.volume')}
@@ -144,6 +155,7 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
               {isAvailable ? volumePeriod : '—'}
             </div>
           </div>
+          )}
 
           {/* Settlement Chamber */}
           <div className="p-2.5 sm:p-3 rounded-2xl bg-[#091332]/70 border border-cyan-500/25 flex flex-col items-center justify-center text-center shadow-[inset_0_0_10px_rgba(0,240,255,0.05)] hover:border-cyan-400/50 transition-all min-w-0">
@@ -240,10 +252,12 @@ export default function ProcessingOfferCard({ className = '' }: { className?: st
                 <span className="text-slate-400">{t('dashboard.offerCard.rateLabel')}</span>
                 <span className="font-bold text-white" dir="ltr">{offer.rate}</span>
               </div>
+              {!isSgx && offer.volume && (
               <div className="p-3 rounded-xl bg-[#091332] border border-cyan-500/30 flex justify-between items-center">
                 <span className="text-slate-400">{t('dashboard.offerCard.ceilingLabel')}</span>
                 <span className="font-bold text-white" dir="ltr">{offer.volume}</span>
               </div>
+              )}
               <div className="p-3 rounded-xl bg-[#091332] border border-cyan-500/30 flex justify-between items-center">
                 <span className="text-slate-400">{t('dashboard.offerCard.settlementLabel')}</span>
                 <span className="font-bold text-white" dir="ltr">{offer.settlement}</span>

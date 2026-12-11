@@ -40,6 +40,7 @@ import {
 import type { KycDocumentItem } from './DocumentViewerModal'
 import MerchantGatewayConfigCard, { type MerchantGatewayConfigCardHandle } from './MerchantGatewayConfigCard'
 import MerchantPayoutStatementModal from './MerchantPayoutStatementModal'
+import { isSgxTenant } from '@/lib/utils'
 
 // Helper function to format timestamp in Eastern Time (ET / EST / EDT)
 function formatEasternTime(dateInput?: string | Date | null): string {
@@ -158,6 +159,7 @@ export default function ApplicationReviewModal({
   reviewNotes,
   setReviewNotes,
 }: ApplicationReviewModalProps) {
+  const isSgx = isSgxTenant({ resellerId: app?.resellerId, refId: app?.refId })
   const [activeTab, setActiveTab] = useState<'dossier' | 'documents' | 'offer'>(initialTab)
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [approvalMode, setApprovalMode] = useState<'trial' | 'live'>('trial')
@@ -1542,7 +1544,7 @@ export default function ApplicationReviewModal({
                     <div className="min-w-0">
                       <div className="font-bold text-white">Offer is currently Live on Merchant Dashboard</div>
                       <div className="text-[11px] text-emerald-200/90 mt-0.5">
-                        Current terms: <strong>{app.offer.rate}</strong> • <strong>{app.offer.volume}</strong> • <strong>{app.offer.settlement}</strong> • Reserve: <strong>{app.offer.reserve}</strong> • Setup: <strong>{app.offer.setupFee || (app.tier === 2 ? '$2,500' : '$1,499')}</strong> • Monthly: <strong>{app.offer.monthlyFee || '$499 / month'}</strong>
+                        Current terms: <strong>{app.offer.rate}</strong>{app.offer.volume ? <> • <strong>{app.offer.volume}</strong></> : null} • <strong>{app.offer.settlement}</strong> • Reserve: <strong>{app.offer.reserve}</strong> • Setup: <strong>{app.offer.setupFee || (app.tier === 2 ? '$2,500' : '$1,499')}</strong> • Monthly: <strong>{app.offer.monthlyFee || '$499 / month'}</strong>
                       </div>
                     </div>
                   </div>
@@ -1632,7 +1634,8 @@ export default function ApplicationReviewModal({
                 />
               )}
 
-              {/* Underwriter Quick Tier Presets */}
+              {/* Underwriter Quick Tier Presets (hidden for SGX so PGX cost numbers are never pre-filled) */}
+              {!isSgx && (
               <div className="p-3 sm:p-3.5 rounded-2xl bg-[#08102b] border border-cyan-500/25 space-y-2">
                 <span className="text-[10px] sm:text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
                   Default Tier Presets:
@@ -1681,8 +1684,9 @@ export default function ApplicationReviewModal({
                   </button>
                 </div>
               </div>
+              )}
 
-              {/* 6 Term Inputs Grid */}
+              {/* Term Inputs Grid (SGX: 3 core buttons in 1 row without Volume + cost suggestions; Others: 6-card grid) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 {/* 1. MDR */}
                 <div className="p-3 rounded-xl bg-[#08102b] border border-cyan-500/20 space-y-1.5">
@@ -1691,13 +1695,16 @@ export default function ApplicationReviewModal({
                     type="text"
                     value={offerRate}
                     onChange={(e) => setOfferRate(e.target.value)}
-                    placeholder="e.g. 9.0% + $0.30"
+                    placeholder={isSgx ? 'Suggestion (Cost): 7.5% + $0.50' : 'e.g. 9.0% + $0.30'}
                     className="w-full bg-[#040817] border border-cyan-500/40 rounded-lg px-3 py-2 text-white font-bold text-sm focus:outline-none focus:border-cyan-400"
                   />
-                  <span className="text-[10px] text-slate-500 block">Custom blended gateway rate</span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {isSgx ? 'Cost: 7.5% + $0.50 — enter your client rate' : 'Custom blended gateway rate'}
+                  </span>
                 </div>
 
-                {/* 2. Volume */}
+                {/* 2. Volume (Hidden for SGX white-label) */}
+                {!isSgx && (
                 <div className="p-3 rounded-xl bg-[#08102b] border border-cyan-500/20 space-y-1.5">
                   <label className="text-[11px] font-bold text-slate-300 block">Processing Volume Limit</label>
                   <input
@@ -1709,6 +1716,7 @@ export default function ApplicationReviewModal({
                   />
                   <span className="text-[10px] text-slate-500 block">Monthly underwriting ceiling</span>
                 </div>
+                )}
 
                 {/* 3. Settlement */}
                 <div className="p-3 rounded-xl bg-[#08102b] border border-cyan-500/20 space-y-1.5">
@@ -1717,10 +1725,12 @@ export default function ApplicationReviewModal({
                     type="text"
                     value={offerSettlement}
                     onChange={(e) => setOfferSettlement(e.target.value)}
-                    placeholder="e.g. Daily (Next Day)"
+                    placeholder={isSgx ? 'Suggestion (Cost): 7 Days' : 'e.g. Daily (Next Day)'}
                     className="w-full bg-[#040817] border border-cyan-500/40 rounded-lg px-3 py-2 text-white font-bold text-sm focus:outline-none focus:border-cyan-400"
                   />
-                  <span className="text-[10px] text-slate-500 block">Payout frequency to merchant bank</span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {isSgx ? 'Cost: 7 Days — enter your client schedule' : 'Payout frequency to merchant bank'}
+                  </span>
                 </div>
 
                 {/* 4. Reserve */}
@@ -1730,10 +1740,12 @@ export default function ApplicationReviewModal({
                     type="text"
                     value={offerReserve}
                     onChange={(e) => setOfferReserve(e.target.value)}
-                    placeholder="e.g. 5% (90 Days)"
+                    placeholder={isSgx ? 'Suggestion (Cost): 10%, 30 Days' : 'e.g. 5% (90 Days)'}
                     className="w-full bg-[#040817] border border-cyan-500/40 rounded-lg px-3 py-2 text-white font-bold text-sm focus:outline-none focus:border-cyan-400"
                   />
-                  <span className="text-[10px] text-slate-500 block">Holdback for chargeback protection</span>
+                  <span className="text-[10px] text-slate-500 block">
+                    {isSgx ? 'Cost: 10%, 30 Days — enter your client reserve' : 'Holdback for chargeback protection'}
+                  </span>
                 </div>
 
                 {/* 5. Set Up Fee */}

@@ -35,6 +35,7 @@ import {
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
 import MessageDeliveryBadge from '@/components/shared/MessageDeliveryBadge'
 import { formatMessageDateTime } from '@/lib/messageStatus'
+import { isSgxTenant } from '@/lib/utils'
 import {
   subscribeToAdminNewMessages,
   subscribeToMessageDelivered,
@@ -418,9 +419,27 @@ export default function UnderwritingDesk({
   const openReviewModal = (app: ApplicationItem, tab: 'dossier' | 'documents' | 'offer' = 'dossier') => {
     setSelectedApp(app)
     setReviewInitialTab(tab)
+    const isSgx = isSgxTenant({ resellerId: app.resellerId, refId: app.refId })
     const tier = app.tier || (app.offer?.rate?.includes('15') || app.offer?.setupFee?.includes('2500') ? 2 : 1)
 
-    if (tier === 2) {
+    if (isSgx) {
+      // SGX white-label: keep offer inputs blank until SGX admin explicitly enters & sends their own terms
+      if (app.offer?.isAvailable) {
+        setOfferRate(app.offer.rate || '')
+        setOfferVolume('')
+        setOfferSettlement(app.offer.settlement || '')
+        setOfferReserve(app.offer.reserve || '')
+        setOfferSetupFee(app.offer.setupFee || '')
+        setOfferMonthlyFee(app.offer.monthlyFee || '')
+      } else {
+        setOfferRate('')
+        setOfferVolume('')
+        setOfferSettlement('')
+        setOfferReserve('')
+        setOfferSetupFee('')
+        setOfferMonthlyFee('')
+      }
+    } else if (tier === 2) {
       setOfferRate(app.offer?.rate || '15.0% + $0.30')
       setOfferVolume(app.offer?.volume || 'Up to $250,000')
       setOfferSettlement(app.offer?.settlement || 'Bi-Weekly (45 Days Hold)')
@@ -556,17 +575,28 @@ export default function UnderwritingDesk({
   // Submit Processing Offer to Merchant
   const handleSubmitOffer = async (opts?: { syncGatewayRules?: boolean }) => {
     if (!selectedApp) return
+    const isSgx = isSgxTenant({ resellerId: selectedApp.resellerId, refId: selectedApp.refId })
+    if (isSgx) {
+      if (!offerRate.trim() || !offerSettlement.trim() || !offerReserve.trim()) {
+        showToast(
+          'Missing Offer Terms',
+          'Please enter Rate, Settlement, and Reserve before sending the offer to your client.',
+          'error'
+        )
+        return
+      }
+    }
     setReviewLoading(true)
     try {
       await adminApi.submitOffer(
         selectedApp._id,
         {
-          rate: offerRate,
-          volume: offerVolume,
-          settlement: offerSettlement,
-          reserve: offerReserve,
-          setupFee: offerSetupFee,
-          monthlyFee: offerMonthlyFee,
+          rate: offerRate.trim(),
+          volume: isSgx ? '' : offerVolume,
+          settlement: offerSettlement.trim(),
+          reserve: offerReserve.trim(),
+          setupFee: offerSetupFee.trim(),
+          monthlyFee: offerMonthlyFee.trim(),
           isAvailable: true,
           ...(opts?.syncGatewayRules === false ? { syncGatewayRules: false } : {}),
         },

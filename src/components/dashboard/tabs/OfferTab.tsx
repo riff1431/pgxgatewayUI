@@ -10,15 +10,25 @@ import {
   CreditCard,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { isSetupAlreadyPaidOrWaived, resolveSetupFeeAmount } from '@/lib/setupFee'
+import { isSgxTenant } from '@/lib/utils'
 import SetupPaymentModal from '../SetupPaymentModal'
 
 export default function OfferTab() {
   const { offer, applicationStatus, acceptOffer, merchant } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
   const [submitting, setSubmitting] = useState(false)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
+
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
 
   const isAvailable = Boolean(offer?.isAvailable && offer.rate)
   const isAccepted = Boolean(offer?.accepted)
@@ -103,8 +113,8 @@ export default function OfferTab() {
         </div>
       )}
 
-      {/* 6 Core Commercial Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-2.5 sm:gap-4">
+      {/* Core Commercial Metric Cards (Volume hidden for SGX white-label) */}
+      <div className={`grid grid-cols-2 ${isSgx ? 'lg:grid-cols-5' : 'lg:grid-cols-6'} gap-2.5 sm:gap-4`}>
         {/* Rate */}
         <div className="p-3 sm:p-5 rounded-2xl bg-[#060b20]/90 border border-cyan-400/60 shadow-[0_0_15px_rgba(0,240,255,0.25)] flex flex-col justify-between backdrop-blur-xl">
           <div className="text-slate-400 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
@@ -123,7 +133,8 @@ export default function OfferTab() {
           </div>
         </div>
 
-        {/* Volume */}
+        {/* Volume (hidden for SGX white-label) */}
+        {!isSgx && (
         <div className="p-3 sm:p-5 rounded-2xl bg-[#060b20]/90 border border-cyan-400/60 shadow-[0_0_15px_rgba(0,240,255,0.25)] flex flex-col justify-between backdrop-blur-xl">
           <div className="text-slate-400 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
             {t('dashboard.offerTab.volumeLabel')}
@@ -140,6 +151,7 @@ export default function OfferTab() {
             {isAvailable ? t('dashboard.offerTab.volumeLabel') : t('dashboard.offerTab.underwritingReview')}
           </div>
         </div>
+        )}
 
         {/* Settlement */}
         <div className="p-3 sm:p-5 rounded-2xl bg-[#060b20]/90 border border-cyan-400/60 shadow-[0_0_15px_rgba(0,240,255,0.25)] flex flex-col justify-between backdrop-blur-xl">
