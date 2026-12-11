@@ -77,11 +77,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!merchant?._id || !isSubscriptionDueOrSuspended) return
-    const key = `pgx_monthly_grace_popup_${merchant._id}`
-    if (!sessionStorage.getItem(key)) {
-      setIsGracePopupOpen(true)
-      sessionStorage.setItem(key, '1')
-    }
+    setIsGracePopupOpen(true)
   }, [merchant?._id, isSubscriptionDueOrSuspended])
 
   // 30-Day Monthly Maintenance Modal State & Auto Pop-up
