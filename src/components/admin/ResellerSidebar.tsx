@@ -110,11 +110,11 @@ export default function ResellerSidebar({
       
       {/* MOBILE (< lg): Compact Partner Navigation Bar with Hamburger Trigger */}
       <div className="block lg:hidden w-full max-w-full min-w-0 mb-3">
-        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/90 shadow-[0_0_20px_rgba(0,240,255,0.25)] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/90 shadow-[0_0_20px_rgba(0,240,255,0.25)]">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+            className="flex items-center gap-2.5 min-w-0 min-h-[44px] flex-1 text-left cursor-pointer group touch-manipulation"
           >
             <div className="w-8 h-8 rounded-xl p-0.5 bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-blue-500 shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.4)]">
               <div className="w-full h-full rounded-[9px] bg-[#040819] flex items-center justify-center text-cyan-300">
@@ -144,7 +144,7 @@ export default function ResellerSidebar({
             <button
               type="button"
               onClick={onCopyReferral}
-              className="px-2.5 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/40 text-purple-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 touch-manipulation"
               title="Copy Referral Link"
             >
               {copiedReferral ? (
@@ -163,7 +163,7 @@ export default function ResellerSidebar({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 hover:from-purple-600 hover:to-fuchsia-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(217,70,239,0.5)] border border-fuchsia-400 cursor-pointer shrink-0 transition-transform active:scale-95"
+              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 hover:from-purple-600 hover:to-fuchsia-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(217,70,239,0.5)] border border-fuchsia-400 cursor-pointer shrink-0 transition-transform active:scale-95 touch-manipulation"
               aria-label="Open Navigation Menu"
             >
               <Menu className="h-4 w-4" />
@@ -178,7 +178,7 @@ export default function ResellerSidebar({
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity animate-fade-in"
+            className="fixed inset-0 bg-slate-950/90 touch-manipulation"
             onClick={() => setDrawerOpen(false)}
           />
 

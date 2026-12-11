@@ -151,11 +151,11 @@ export default function SuperAdminSidebar({
     <aside className={`w-full max-w-full min-w-0 select-none ${className}`}>
       {/* MOBILE (< lg): Compact Admin Identity & Hamburger Trigger */}
       <div className="block lg:hidden w-full max-w-full min-w-0 mb-3">
-        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.2)] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.2)]">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer group"
+            className="flex items-center gap-2.5 min-w-0 min-h-[44px] flex-1 text-left cursor-pointer group touch-manipulation"
           >
             <div className="w-8 h-8 rounded-xl p-0.5 bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-600 shrink-0 shadow-[0_0_8px_rgba(251,191,36,0.35)]">
               <div className="w-full h-full rounded-[9px] bg-[#050a1d] flex items-center justify-center text-amber-300">
@@ -185,7 +185,7 @@ export default function SuperAdminSidebar({
                 type="button"
                 onClick={onRefresh}
                 disabled={isRefreshing}
-                className="p-1.5 rounded-lg bg-[#0d163a] border border-amber-400/40 text-amber-300 hover:text-white cursor-pointer"
+                className="min-h-[44px] min-w-[44px] p-2 rounded-lg bg-[#0d163a] border border-amber-400/40 text-amber-300 hover:text-white cursor-pointer flex items-center justify-center touch-manipulation"
                 title="Refresh Telemetry"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -195,7 +195,7 @@ export default function SuperAdminSidebar({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-[0_0_15px_rgba(251,191,36,0.5)] border border-amber-300 cursor-pointer shrink-0 transition-transform active:scale-95"
+              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-500 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs shadow-[0_0_15px_rgba(251,191,36,0.5)] border border-amber-300 cursor-pointer shrink-0 transition-transform active:scale-95 touch-manipulation"
               aria-label="Open Navigation Menu"
             >
               <Menu className="h-4 w-4" />
@@ -210,7 +210,7 @@ export default function SuperAdminSidebar({
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity animate-fade-in"
+            className="fixed inset-0 bg-slate-950/90 touch-manipulation"
             onClick={() => setDrawerOpen(false)}
           />
 

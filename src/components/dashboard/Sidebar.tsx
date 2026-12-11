@@ -81,11 +81,11 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
       
       {/* MOBILE (< lg): Compact Nav Trigger Bar with Hamburger Menu Button */}
       <div className="block lg:hidden w-full max-w-full min-w-0 mb-3">
-        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/90 shadow-[0_0_20px_rgba(0,240,255,0.25)] backdrop-blur-xl">
+        <div className="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-2xl bg-[#060b20]/95 border-[1.5px] border-cyan-400/90 shadow-[0_0_20px_rgba(0,240,255,0.25)]">
           <button
             type="button"
             onClick={() => setIsMobileOpen(true)}
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-start cursor-pointer group"
+            className="flex items-center gap-2.5 min-w-0 min-h-[44px] flex-1 text-start cursor-pointer group touch-manipulation"
           >
             <div className="w-8 h-8 rounded-full p-0.5 bg-gradient-to-tr from-cyan-400 to-fuchsia-500 shrink-0 shadow-[0_0_8px_rgba(0,240,255,0.4)]">
               <div className="w-full h-full rounded-full overflow-hidden bg-[#040819] flex items-center justify-center">
@@ -127,7 +127,7 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-2.5 py-1.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all font-semibold text-xs flex items-center gap-1.5 cursor-pointer border border-slate-800"
+              className="min-h-[44px] px-3 py-2 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors font-semibold text-xs flex items-center gap-1.5 cursor-pointer border border-slate-800 touch-manipulation"
               title={t('dashboard.sidebar.signOut')}
             >
               <LogOut className="h-3.5 w-3.5" />
@@ -137,7 +137,7 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
             <button
               type="button"
               onClick={() => setIsMobileOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 hover:from-purple-600 hover:to-fuchsia-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(217,70,239,0.5)] border border-fuchsia-400 cursor-pointer shrink-0 transition-transform active:scale-95"
+              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-purple-700 via-fuchsia-600 to-purple-700 hover:from-purple-600 hover:to-fuchsia-500 text-white font-bold text-xs shadow-[0_0_15px_rgba(217,70,239,0.5)] border border-fuchsia-400 cursor-pointer shrink-0 transition-transform active:scale-95 touch-manipulation"
               aria-label={t('dashboard.sidebar.openMenuAria')}
             >
               <Menu className="h-4 w-4" />
@@ -150,9 +150,9 @@ export default function Sidebar({ className = '', activeTab: controlledTab, onTa
       {/* MOBILE (< lg): Slide-over Drawer with Backdrop */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-          {/* Backdrop */}
+          {/* Backdrop (no heavy backdrop-blur for instant iOS/mobile open) */}
           <div
-            className="fixed inset-0 bg-slate-950/85 backdrop-blur-md transition-opacity animate-fade-in"
+            className="fixed inset-0 bg-slate-950/90 touch-manipulation"
             onClick={() => setIsMobileOpen(false)}
           />
 
