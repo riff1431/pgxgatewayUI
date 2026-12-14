@@ -100,12 +100,17 @@ const BRIDGE_BADGE_META = {
   rotator: {
     short: 'Rotator #8',
     cls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/40',
-    title: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes Pool)',
+    title: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes Pool · Strict 3DS)',
   },
   payeasy: {
     short: 'CashApp #9',
     cls: 'bg-emerald-500/15 text-[#00D632] border border-emerald-500/40',
     title: 'PayEasy Cash App Only (Bridge #9 — US USD)',
+  },
+  rotator_auto: {
+    short: 'Rotator #10 Auto',
+    cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
+    title: 'PGX Stripe Rotator Auto 3DS (Bridge #10 — Automatic 3DS Pool)',
   },
 } as const
 
@@ -123,6 +128,7 @@ function renderBridgeBadge(app: ApplicationItem) {
   if (cfgs?.zenvora?.enabled) enabledList.push('zenvora')
   if (cfgs?.rotator?.enabled) enabledList.push('rotator')
   if (cfgs?.payeasy?.enabled) enabledList.push('payeasy')
+  if (cfgs?.rotator_auto?.enabled) enabledList.push('rotator_auto')
 
   // Keep assigned primary bridge first when multiple gateways are enabled
   const primaryId = app.assignedBridge as BridgeKey | undefined

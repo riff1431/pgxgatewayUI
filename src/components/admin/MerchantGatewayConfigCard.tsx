@@ -8,7 +8,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator' | 'payeasy'
+type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator' | 'rotator_auto' | 'payeasy'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -120,7 +120,7 @@ const GATEWAYS: GatewayMeta[] = [
     id: 'rotator',
     key: 'rotator',
     title: 'PGX Stripe Rotator (Bridge 8)',
-    tag: 'Rotating Stripes #8',
+    tag: 'Rotating Stripes #8 (Strict 3DS)',
     defaultLabel: 'Credit / Debit Card',
     defaultFee: 12.0,
     defaultFixedDollars: 0.3,
@@ -141,6 +141,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 0,
     defaultReserveDays: 0,
     accent: 'emerald',
+  },
+  {
+    id: 'rotator_auto',
+    key: 'rotator_auto',
+    title: 'PGX Stripe Rotator Auto 3DS (Bridge 10)',
+    tag: 'Auto 3DS Rotation #10',
+    defaultLabel: 'Credit / Debit Card',
+    defaultFee: 12.0,
+    defaultFixedDollars: 0.3,
+    defaultHoldDays: 14,
+    defaultReserveRate: 10,
+    defaultReserveDays: 60,
+    accent: 'sky',
   },
 ]
 

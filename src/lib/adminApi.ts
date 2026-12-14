@@ -147,6 +147,7 @@ export type BridgeProfileType =
   | 'ultimate'
   | 'zenvora'
   | 'rotator'
+  | 'rotator_auto'
   | 'payeasy'
 
 export type PayoutSourcePool = 'general' | '1pay_dash' | 'polygon_usdc' | 'stripe_ecom'
@@ -209,6 +210,7 @@ export interface MerchantGatewayConfigs {
   ultimate?: MerchantGatewayRule
   zenvora?: MerchantGatewayRule
   rotator?: MerchantGatewayRule
+  rotator_auto?: MerchantGatewayRule
   payeasy?: MerchantGatewayRule
 }
 

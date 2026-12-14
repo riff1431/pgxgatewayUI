@@ -1141,7 +1141,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
                   </span>
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Automatically rotates checkouts across Bridge #2, Bridge #7, and any future Stripe bridges added below to split volume and protect accounts. Includes instant failover if a Stripe bridge errors.
+                  Automatically rotates checkouts across Bridge #2, Bridge #7, and any future Stripe bridges added below to split volume and protect accounts. Includes instant failover if a Stripe bridge errors. This shared pool powers both <strong className="text-indigo-300">Bridge #8 (Strict 3DS)</strong> and <strong className="text-sky-300">Bridge #10 (Auto 3DS)</strong>.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
