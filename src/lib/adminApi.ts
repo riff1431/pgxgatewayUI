@@ -141,6 +141,7 @@ export interface AdminStats {
 export type BridgeProfileType =
   | 'marketplace'
   | 'leads'
+  | 'leads_auto'
   | '1pay'
   | 'paygate'
   | 'card2crypto'
@@ -204,6 +205,7 @@ export interface MerchantGatewayRule {
 export interface MerchantGatewayConfigs {
   marketplace?: MerchantGatewayRule
   leads?: MerchantGatewayRule
+  leads_auto?: MerchantGatewayRule
   onepay?: MerchantGatewayRule
   paygate?: MerchantGatewayRule
   card2crypto?: MerchantGatewayRule

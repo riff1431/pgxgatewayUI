@@ -112,6 +112,11 @@ const BRIDGE_BADGE_META = {
     cls: 'bg-sky-500/15 text-sky-300 border border-sky-500/40',
     title: 'PGX Stripe Rotator Auto 3DS (Bridge #10 — Automatic 3DS Pool)',
   },
+  leads_auto: {
+    short: 'Leads #11 Auto',
+    cls: 'bg-amber-500/15 text-amber-200 border border-amber-400/45',
+    title: 'PGX Leads Auto 3DS (Bridge #11 — Stripe #2 Only · Automatic 3DS)',
+  },
 } as const
 
 type BridgeKey = keyof typeof BRIDGE_BADGE_META
@@ -129,6 +134,7 @@ function renderBridgeBadge(app: ApplicationItem) {
   if (cfgs?.rotator?.enabled) enabledList.push('rotator')
   if (cfgs?.payeasy?.enabled) enabledList.push('payeasy')
   if (cfgs?.rotator_auto?.enabled) enabledList.push('rotator_auto')
+  if (cfgs?.leads_auto?.enabled) enabledList.push('leads_auto')
 
   // Keep assigned primary bridge first when multiple gateways are enabled
   const primaryId = app.assignedBridge as BridgeKey | undefined

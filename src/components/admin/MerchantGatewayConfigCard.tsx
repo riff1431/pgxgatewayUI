@@ -8,7 +8,7 @@ import {
   type MerchantGatewayRule,
 } from '@/lib/adminApi'
 
-type ConfigKey = 'marketplace' | 'leads' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator' | 'rotator_auto' | 'payeasy'
+type ConfigKey = 'marketplace' | 'leads' | 'leads_auto' | 'onepay' | 'paygate' | 'card2crypto' | 'ultimate' | 'zenvora' | 'rotator' | 'rotator_auto' | 'payeasy'
 
 interface GatewayMeta {
   id: BridgeProfileType
@@ -154,6 +154,19 @@ const GATEWAYS: GatewayMeta[] = [
     defaultReserveRate: 10,
     defaultReserveDays: 60,
     accent: 'sky',
+  },
+  {
+    id: 'leads_auto',
+    key: 'leads_auto',
+    title: 'PGX Leads Auto 3DS (Bridge 11)',
+    tag: 'Stripe #2 · Auto 3DS #11',
+    defaultLabel: 'Credit / Debit Card',
+    defaultFee: 12.0,
+    defaultFixedDollars: 0.3,
+    defaultHoldDays: 14,
+    defaultReserveRate: 10,
+    defaultReserveDays: 60,
+    accent: 'amber',
   },
 ]
 

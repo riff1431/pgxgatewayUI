@@ -231,6 +231,7 @@ export default function ApplicationReviewModal({
     rotator: { short: 'Stripe Rotator (#8)', full: 'PGX Stripe Rotator (Bridge #8 — Rotating Stripes · Strict 3DS)' },
     payeasy: { short: 'PayEasy Cash App (#9)', full: 'PayEasy Cash App Only (Bridge #9 — US USD)' },
     rotator_auto: { short: 'Stripe Rotator Auto 3DS (#10)', full: 'PGX Stripe Rotator Auto 3DS (Bridge #10 — Automatic 3DS)' },
+    leads_auto: { short: 'PGX Leads Auto 3DS (#11)', full: 'PGX Leads Auto 3DS (Bridge #11 — Stripe #2 Only · Auto 3DS)' },
   }
 
   useEffect(() => {
@@ -996,7 +997,7 @@ export default function ApplicationReviewModal({
                                         ? 'text-sky-400'
                                         : selectedBridge === 'payeasy'
                                         ? 'text-emerald-400'
-                                        : selectedBridge === 'leads'
+                                        : selectedBridge === 'leads' || selectedBridge === 'leads_auto'
                                         ? 'text-amber-400'
                                         : 'text-cyan-300'
                         }`}
