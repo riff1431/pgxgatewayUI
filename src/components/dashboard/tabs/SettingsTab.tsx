@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Copy,
   Check,
@@ -49,7 +49,53 @@ export default function SettingsTab() {
   const [copiedId, setCopiedId] = useState(false)
   const [copiedRef, setCopiedRef] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
-  const [webhookUrl, setWebhookUrl] = useState('')
+  const [webhookUrl, setWebhookUrl] = useState(merchant?.webhookUrl || '')
+  const [webhookLoading, setWebhookLoading] = useState(false)
+
+  useEffect(() => {
+    setWebhookUrl(merchant?.webhookUrl || '')
+  }, [merchant?.webhookUrl])
+
+  const handleWebhookSave = async () => {
+    const trimmed = webhookUrl.trim()
+    if (trimmed) {
+      try {
+        const parsed = new URL(trimmed)
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          addToast(
+            t('dashboard.quickActions.errorTitle'),
+            'Webhook URL must start with http:// or https://',
+            'error'
+          )
+          return
+        }
+      } catch {
+        addToast(
+          t('dashboard.quickActions.errorTitle'),
+          'Please enter a valid http:// or https:// webhook URL.',
+          'error'
+        )
+        return
+      }
+    }
+
+    setWebhookLoading(true)
+    try {
+      const res = await api.merchants.updateWebhookUrl(trimmed)
+      setWebhookUrl(res.data?.webhookUrl ?? trimmed)
+      await refreshMerchant()
+      addToast(
+        t('dashboard.settingsTab.webhookToastTitle'),
+        t('dashboard.settingsTab.webhookToastDesc'),
+        'success'
+      )
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('dashboard.quickActions.errorTitle')
+      addToast(t('dashboard.quickActions.errorTitle'), msg, 'error')
+    } finally {
+      setWebhookLoading(false)
+    }
+  }
 
   // Payout Destination State (USDC & SWIFT)
   const [preferredMethod, setPreferredMethod] = useState<'crypto_usdc' | 'bank_swift'>(
@@ -708,21 +754,23 @@ export default function SettingsTab() {
                 dir="ltr"
                 value={webhookUrl}
                 onChange={(e) => setWebhookUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    void handleWebhookSave()
+                  }
+                }}
                 placeholder="https://yourstore.com/api/payment-webhook"
                 className="w-full bg-transparent px-3 py-2 text-white placeholder-slate-500 focus:outline-none"
               />
               <button
                 type="button"
-                onClick={() =>
-                  addToast(
-                    t('dashboard.settingsTab.webhookToastTitle'),
-                    t('dashboard.settingsTab.webhookToastDesc'),
-                    'success'
-                  )
-                }
-                className="px-4 py-2 bg-cyan-500/20 text-cyan-300 font-bold hover:bg-cyan-500/30 transition-colors cursor-pointer shrink-0"
+                disabled={webhookLoading}
+                onClick={() => void handleWebhookSave()}
+                className="px-4 py-2 bg-cyan-500/20 text-cyan-300 font-bold hover:bg-cyan-500/30 transition-colors cursor-pointer shrink-0 disabled:opacity-60 flex items-center gap-1.5"
               >
-                {t('dashboard.settingsTab.saveWebhook')}
+                {webhookLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                <span>{t('dashboard.settingsTab.saveWebhook')}</span>
               </button>
             </div>
           </div>

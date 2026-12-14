@@ -8,6 +8,7 @@ export interface ApiMerchant {
   id: string
   _id?: string
   refId?: string
+  webhookUrl?: string
   resellerId?: string
   tier?: number
   fullName: string
@@ -417,6 +418,13 @@ export const api = {
         acceptedAt?: string
       }>('/merchants/offer/accept', {
         method: 'POST',
+      })
+    },
+
+    updateWebhookUrl: async (webhookUrl: string) => {
+      return request<{ webhookUrl: string }>('/merchants/webhook', {
+        method: 'PUT',
+        body: JSON.stringify({ webhookUrl }),
       })
     },
 
