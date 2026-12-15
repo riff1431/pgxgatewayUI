@@ -9,6 +9,7 @@ export interface ApiMerchant {
   _id?: string
   refId?: string
   webhookUrl?: string
+  webhookSecret?: string
   resellerId?: string
   tier?: number
   fullName: string
@@ -422,9 +423,15 @@ export const api = {
     },
 
     updateWebhookUrl: async (webhookUrl: string) => {
-      return request<{ webhookUrl: string }>('/merchants/webhook', {
+      return request<{ webhookUrl: string; webhookSecret?: string }>('/merchants/webhook', {
         method: 'PUT',
         body: JSON.stringify({ webhookUrl }),
+      })
+    },
+
+    rotateWebhookSecret: async () => {
+      return request<{ webhookSecret: string }>('/merchants/webhook/rotate', {
+        method: 'POST',
       })
     },
 

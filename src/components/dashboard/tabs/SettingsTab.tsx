@@ -17,6 +17,7 @@ import {
   Landmark,
   CheckCircle2,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useTranslation } from '@/context/LanguageContext'
@@ -50,11 +51,16 @@ export default function SettingsTab() {
   const [copiedRef, setCopiedRef] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [webhookUrl, setWebhookUrl] = useState(merchant?.webhookUrl || '')
+  const [webhookSecret, setWebhookSecret] = useState(merchant?.webhookSecret || '')
+  const [showWebhookSecret, setShowWebhookSecret] = useState(false)
+  const [copiedWebhookSecret, setCopiedWebhookSecret] = useState(false)
   const [webhookLoading, setWebhookLoading] = useState(false)
+  const [rotatingWebhookSecret, setRotatingWebhookSecret] = useState(false)
 
   useEffect(() => {
     setWebhookUrl(merchant?.webhookUrl || '')
-  }, [merchant?.webhookUrl])
+    setWebhookSecret(merchant?.webhookSecret || '')
+  }, [merchant?.webhookUrl, merchant?.webhookSecret])
 
   const handleWebhookSave = async () => {
     const trimmed = webhookUrl.trim()
@@ -83,6 +89,9 @@ export default function SettingsTab() {
     try {
       const res = await api.merchants.updateWebhookUrl(trimmed)
       setWebhookUrl(res.data?.webhookUrl ?? trimmed)
+      if (res.data?.webhookSecret !== undefined) {
+        setWebhookSecret(res.data.webhookSecret)
+      }
       await refreshMerchant()
       addToast(
         t('dashboard.settingsTab.webhookToastTitle'),
@@ -94,6 +103,28 @@ export default function SettingsTab() {
       addToast(t('dashboard.quickActions.errorTitle'), msg, 'error')
     } finally {
       setWebhookLoading(false)
+    }
+  }
+
+  const handleRotateWebhookSecret = async () => {
+    setRotatingWebhookSecret(true)
+    try {
+      const res = await api.merchants.rotateWebhookSecret()
+      if (res.data?.webhookSecret) {
+        setWebhookSecret(res.data.webhookSecret)
+        setShowWebhookSecret(true)
+      }
+      await refreshMerchant()
+      addToast(
+        'Webhook Secret Updated',
+        'New HMAC-SHA256 webhook signing secret generated.',
+        'success'
+      )
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : t('dashboard.quickActions.errorTitle')
+      addToast(t('dashboard.quickActions.errorTitle'), msg, 'error')
+    } finally {
+      setRotatingWebhookSecret(false)
     }
   }
 
@@ -773,6 +804,71 @@ export default function SettingsTab() {
                 <span>{t('dashboard.settingsTab.saveWebhook')}</span>
               </button>
             </div>
+          </div>
+
+          {/* Webhook Signing Secret */}
+          <div className="space-y-1.5 md:col-span-2">
+            <label className="text-slate-300 font-semibold">
+              Webhook Signing Secret (X-PGX-Signature)
+            </label>
+            <div className="flex rounded-xl border border-cyan-500/40 bg-[#060c24] p-2.5 items-center justify-between font-mono gap-2">
+              <span dir="ltr" className="text-white truncate">
+                {webhookSecret
+                  ? showWebhookSecret
+                    ? webhookSecret
+                    : '••••••••••••••••••••••••••••••••••••••••••••••••'
+                  : 'Not generated yet — save a Webhook URL or click Generate'}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {webhookSecret && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowWebhookSecret(!showWebhookSecret)}
+                      className="p-1 rounded text-slate-400 hover:text-white cursor-pointer"
+                      title={showWebhookSecret ? 'Hide secret' : 'Reveal secret'}
+                    >
+                      {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(webhookSecret)
+                        setCopiedWebhookSecret(true)
+                        setTimeout(() => setCopiedWebhookSecret(false), 2000)
+                        addToast(
+                          t('dashboard.settingsTab.copiedTitle'),
+                          'Webhook signing secret copied to clipboard.',
+                          'success'
+                        )
+                      }}
+                      className="p-1 rounded text-cyan-400 hover:text-white cursor-pointer"
+                      title="Copy Webhook Signing Secret"
+                    >
+                      {copiedWebhookSecret ? (
+                        <Check className="h-4 w-4 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-4 w-4" />
+                      )}
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={rotatingWebhookSecret}
+                  onClick={() => void handleRotateWebhookSecret()}
+                  className="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-sans font-bold text-[11px] hover:bg-cyan-500/25 transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-1"
+                  title="Generate a new webhook signing secret"
+                >
+                  <RefreshCw className={`h-3 w-3 ${rotatingWebhookSecret ? 'animate-spin' : ''}`} />
+                  <span>{webhookSecret ? 'Regenerate' : 'Generate'}</span>
+                </button>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Verify incoming HTTP POST webhooks using lowercase hex HMAC-SHA256 of{' '}
+              <code className="text-cyan-300">{'${X-PGX-Timestamp}.${rawBody}'}</code> with this secret.
+            </p>
           </div>
         </div>
       </div>
