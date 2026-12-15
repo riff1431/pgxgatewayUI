@@ -788,6 +788,16 @@ export const adminApi = {
     })
   },
 
+  toggleMerchantSuspension: async (
+    id: string,
+    payload: { suspend: boolean; reason?: string }
+  ) => {
+    return adminRequest<ApplicationItem>(`/admin/applications/${id}/suspend`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
   updateMerchantVisibility: async (id: string, hideOfferAndLedger: boolean) => {
     return adminRequest<{
       _id: string

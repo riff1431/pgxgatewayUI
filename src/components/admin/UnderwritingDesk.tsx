@@ -532,6 +532,34 @@ export default function UnderwritingDesk({
     }
   }
 
+  // Disable / Suspend or Re-enable Merchant Processing
+  const handleToggleSuspension = async (id: string, suspend: boolean) => {
+    setReviewLoading(true)
+    try {
+      const res = await adminApi.toggleMerchantSuspension(id, {
+        suspend,
+        reason: suspend ? reviewNotes?.trim() || 'Disabled by platform administrator.' : undefined,
+      })
+      showToast(
+        suspend ? 'Merchant Disabled' : 'Merchant Re-enabled',
+        suspend
+          ? 'Merchant account is suspended and blocked from processing payments.'
+          : 'Merchant processing access has been restored.',
+        suspend ? 'error' : 'success'
+      )
+      if (res.data) {
+        setSelectedApp(res.data)
+      }
+      fetchData()
+      window.dispatchEvent(new CustomEvent('pgx_super_analytics_refresh'))
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to update merchant status'
+      showToast('Action Failed', msg, 'error')
+    } finally {
+      setReviewLoading(false)
+    }
+  }
+
   // Request Live Activation (Reseller requests Super Admin sign-off)
   const handleRequestLiveActivation = async (id: string, notes?: string) => {
     setReviewLoading(true)
@@ -1284,7 +1312,13 @@ export default function UnderwritingDesk({
                             <span>Trial Expired</span>
                           </span>
                         )}
-                        {isApproved && (app.accountMode === 'live' || !app.accountMode || app.trial?.status === 'converted') && (
+                        {isApproved && app.accountMode === 'suspended' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-400/70">
+                            <X className="h-2.5 w-2.5 stroke-[2.5]" />
+                            <span>Disabled</span>
+                          </span>
+                        )}
+                        {isApproved && app.accountMode !== 'suspended' && (app.accountMode === 'live' || !app.accountMode || app.trial?.status === 'converted') && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/70 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
                             <Check className="h-2.5 w-2.5 stroke-[3]" />
                             <span>Live Active</span>
@@ -1478,7 +1512,13 @@ export default function UnderwritingDesk({
                         <span>Trial Expired</span>
                       </span>
                     )}
-                    {isApproved && (app.accountMode === 'live' || !app.accountMode || app.trial?.status === 'converted') && (
+                    {isApproved && app.accountMode === 'suspended' && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-400/70">
+                        <X className="h-3 w-3 stroke-[2.5]" />
+                        <span>Disabled</span>
+                      </span>
+                    )}
+                    {isApproved && app.accountMode !== 'suspended' && (app.accountMode === 'live' || !app.accountMode || app.trial?.status === 'converted') && (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/70">
                         <Check className="h-3 w-3 stroke-[3]" />
                         <span>Live Active</span>
@@ -1642,6 +1682,7 @@ export default function UnderwritingDesk({
         onDecision={handleDecision}
         onExtendTrial={handleExtendTrial}
         onConvertToLive={handleConvertToLive}
+        onToggleSuspension={handleToggleSuspension}
         onRequestLiveActivation={handleRequestLiveActivation}
         onRejectLiveActivation={handleRejectLiveActivation}
         onVerifyCryptoPayment={handleVerifyCryptoPayment}

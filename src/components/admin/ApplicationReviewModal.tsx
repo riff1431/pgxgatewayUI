@@ -28,6 +28,8 @@ import {
   Coins,
   Landmark,
   Link2,
+  Ban,
+  Power,
 } from 'lucide-react'
 import {
   adminApi,
@@ -85,6 +87,7 @@ interface ApplicationReviewModalProps {
   onDecision: (status: 'approved' | 'rejected', approveMode?: 'trial' | 'live') => Promise<void>
   onExtendTrial?: (id: string, hours?: number) => Promise<void>
   onConvertToLive?: (id: string) => Promise<void>
+  onToggleSuspension?: (id: string, suspend: boolean) => Promise<void>
   onRequestLiveActivation?: (id: string, notes?: string) => Promise<void>
   onRejectLiveActivation?: (id: string, reason?: string) => Promise<void>
   onVerifyCryptoPayment?: (id: string, action: 'approve' | 'reject') => Promise<void>
@@ -133,6 +136,7 @@ export default function ApplicationReviewModal({
   onDecision,
   onExtendTrial,
   onConvertToLive,
+  onToggleSuspension,
   onRequestLiveActivation,
   onRejectLiveActivation,
   onVerifyCryptoPayment,
@@ -509,7 +513,13 @@ export default function ApplicationReviewModal({
 
             <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               {/* Application Status Pill */}
-              {app.applicationStatus === 'approved' && (
+              {app.accountMode === 'suspended' && app.applicationStatus !== 'rejected' && (
+                <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold text-rose-300 bg-rose-500/15 border border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.3)] flex items-center gap-1">
+                  <Ban className="h-3 w-3" />
+                  <span>Disabled</span>
+                </span>
+              )}
+              {app.applicationStatus === 'approved' && app.accountMode !== 'suspended' && (
                 <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)] flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" />
                   <span className="hidden xs:inline">Approved Active</span><span className="xs:hidden">Approved</span>
@@ -2079,7 +2089,28 @@ export default function ApplicationReviewModal({
                 {/* Subtle visual divider on desktop */}
                 <div className="h-6 w-px bg-slate-800 hidden sm:block mx-0.5 shrink-0" />
 
-                <div className="grid grid-cols-3 sm:flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                  {/* Disable / Re-enable Button (Super Admin Only for Live/Approved/Suspended/Declined Merchants) */}
+                  {isSuperAdmin && onToggleSuspension && (app.applicationStatus === 'approved' || app.applicationStatus === 'rejected' || app.accountMode === 'suspended') && (() => {
+                    const isDisabled = app.accountMode === 'suspended' || app.applicationStatus === 'rejected'
+                    return (
+                      <button
+                        type="button"
+                        disabled={reviewLoading}
+                        onClick={() => void onToggleSuspension(app._id, !isDisabled)}
+                        className={`px-3 sm:px-3.5 py-2 rounded-xl sm:rounded-full border font-bold text-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap ${
+                          isDisabled
+                            ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 hover:text-white'
+                            : 'border-amber-500/70 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 hover:text-white'
+                        }`}
+                        title={isDisabled ? 'Re-enable merchant processing' : 'Temporarily disable / suspend merchant processing'}
+                      >
+                        {isDisabled ? <Power className="h-3.5 w-3.5 shrink-0" /> : <Ban className="h-3.5 w-3.5 shrink-0" />}
+                        <span>{isDisabled ? 'Re-enable' : 'Disable'}</span>
+                      </button>
+                    )
+                  })()}
+
                   {/* Decline Button */}
                   <button
                     type="button"
