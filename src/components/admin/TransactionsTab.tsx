@@ -40,6 +40,8 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
   const [hideIncomplete, setHideIncomplete] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [tenantFilter, setTenantFilter] = useState<string>('all')
+  const [merchantFilter, setMerchantFilter] = useState<string>('all')
+  const [merchantOptions, setMerchantOptions] = useState<{ refId: string; label: string }[]>([])
   const [resellerOptions, setResellerOptions] = useState<{ id: string; label: string }[]>([
     { id: 'all', label: 'All Portfolios (Direct + Partners)' },
     { id: 'admin_root', label: 'Direct PGX (admin_root)' },
@@ -80,8 +82,38 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
   }, [isSuperAdmin])
 
   useEffect(() => {
+    setMerchantFilter('all')
+    let active = true
+    adminApi
+      .getApplications({
+        resellerId: isSuperAdmin ? tenantFilter : undefined,
+        limit: 'all',
+      })
+      .then((res) => {
+        if (!active || !res.data || !Array.isArray(res.data)) return
+        const byRef = new Map<string, string>()
+        for (const app of res.data) {
+          const ref = String(app.refId || '').trim().toUpperCase()
+          if (!ref) continue
+          const name = (app.legalName || app.fullName || ref).trim()
+          if (!byRef.has(ref)) {
+            byRef.set(ref, `${name} (${ref})`)
+          }
+        }
+        const sorted = Array.from(byRef.entries())
+          .map(([refId, label]) => ({ refId, label }))
+          .sort((a, b) => a.label.localeCompare(b.label))
+        setMerchantOptions(sorted)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [isSuperAdmin, tenantFilter])
+
+  useEffect(() => {
     setPage(1)
-  }, [statusFilter, searchQuery, tenantFilter, pageSize, hideIncomplete])
+  }, [statusFilter, searchQuery, tenantFilter, merchantFilter, pageSize, hideIncomplete])
 
   const fetchTransactions = useCallback(async () => {
     setLoading(true)
@@ -89,6 +121,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
       const res = await adminApi.getTransactions({
         status: statusFilter,
         search: searchQuery,
+        refId: merchantFilter !== 'all' ? merchantFilter : undefined,
         resellerId: tenantFilter,
         page: pageSize === 'all' ? 1 : page,
         limit: pageSize,
@@ -113,7 +146,7 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
     } finally {
       setLoading(false)
     }
-  }, [statusFilter, searchQuery, tenantFilter, page, pageSize, hideIncomplete])
+  }, [statusFilter, searchQuery, tenantFilter, merchantFilter, page, pageSize, hideIncomplete])
 
   const fetchOnePayQueue = useCallback(async () => {
     if (!isSuperAdmin) return
@@ -397,6 +430,25 @@ export default function TransactionsTab({ onShowToast, isSuperAdmin = false }: T
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
+            {/* Merchant / Project Filter Dropdown */}
+            <div className="relative w-full sm:w-56 min-w-0">
+              <Building2 className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-cyan-400 pointer-events-none" />
+              <select
+                value={merchantFilter}
+                onChange={(e) => setMerchantFilter(e.target.value)}
+                aria-label="Filter by merchant or project"
+                className="w-full min-h-[38px] bg-[#060c24] border border-cyan-500/40 rounded-xl pl-8 pr-8 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400 appearance-none cursor-pointer touch-manipulation truncate"
+              >
+                <option value="all">All Merchants / Projects</option>
+                {merchantOptions.map((m) => (
+                  <option key={m.refId} value={m.refId}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="h-3.5 w-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+
             {/* Search Input */}
             <div className="relative w-full sm:w-64 min-w-0">
               <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-slate-400" />
