@@ -2038,6 +2038,18 @@ export default function ApplicationReviewModal({
                     <span>Pay Monthly Fee ($499 Crypto)</span>
                   </button>
                 )}
+                {isSuperAdmin && onToggleSuspension && (
+                  <button
+                    type="button"
+                    disabled={reviewLoading}
+                    onClick={() => void onToggleSuspension(app._id, true)}
+                    className="w-full sm:w-auto px-4 py-2 rounded-xl border border-amber-500/70 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 hover:text-white font-bold text-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] whitespace-nowrap"
+                    title="Temporarily disable / suspend merchant processing"
+                  >
+                    <Ban className="h-3.5 w-3.5 shrink-0" />
+                    <span>Disable</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={reviewLoading}
