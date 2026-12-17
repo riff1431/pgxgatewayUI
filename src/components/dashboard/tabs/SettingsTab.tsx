@@ -20,14 +20,25 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { useBranding } from '@/context/BrandingContext'
 import { useTranslation } from '@/context/LanguageContext'
 import { api } from '@/lib/api'
+import { isSgxTenant } from '@/lib/utils'
 import AvatarUploader from '@/components/dashboard/AvatarUploader'
 import SubmitReviewCard from '@/components/dashboard/SubmitReviewCard'
 
 export default function SettingsTab() {
   const { merchant, updateProfile, changePassword, addToast, refreshMerchant } = useAuth()
+  const { branding } = useBranding()
   const { t } = useTranslation()
+
+  const isSgx = isSgxTenant({
+    resellerId: merchant?.resellerId,
+    refId: merchant?.refId,
+    siteName: branding?.siteName,
+    includeHostname: true,
+  })
+  const hidePayoutDestination = Boolean(merchant?.hideOfferAndLedger) || isSgx
 
   // Profile Form State
   const [fullName, setFullName] = useState(merchant?.fullName || '')
@@ -424,6 +435,7 @@ export default function SettingsTab() {
       </div>
 
       {/* SECTION: Settlement & Payout Receiving Destination (Crypto USDC & Bank SWIFT) */}
+      {!hidePayoutDestination && (
       <div className="rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/80 shadow-[0_0_25px_rgba(0,240,255,0.3)] p-6 sm:p-8 backdrop-blur-xl space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-cyan-500/20 gap-3">
           <div className="flex items-center gap-2.5">
@@ -655,6 +667,7 @@ export default function SettingsTab() {
           </div>
         </form>
       </div>
+      )}
 
       {/* Developer API & Webhook Credentials */}
       <div className="rounded-3xl bg-[#060b20]/90 border-[1.5px] border-cyan-400/80 shadow-[0_0_20px_rgba(0,240,255,0.3)] p-6 backdrop-blur-xl space-y-5">
