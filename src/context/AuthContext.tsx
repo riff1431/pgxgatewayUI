@@ -5,6 +5,7 @@ import {
   type ApiNotification,
   getStoredMerchant,
   getStoredToken,
+  setStoredMerchant,
   removeStoredToken,
 } from '@/lib/api'
 import {
@@ -213,26 +214,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initSocketConnection(token)
 
-    const unsubApp = subscribeToApplicationUpdate((data: { applicationStatus: string; currentStep: number; offer?: unknown; avatarUrl?: string; hideOfferAndLedger?: boolean }) => {
+    const unsubApp = subscribeToApplicationUpdate((data) => {
       console.log('[WebSocket Event] Application updated:', data)
-      setApplicationStatus(data.applicationStatus)
+      if (data.applicationStatus) {
+        setApplicationStatus(data.applicationStatus)
+      }
       if (data.currentStep) setCurrentStep(data.currentStep)
       if (data.offer) {
         setOffer(data.offer as OfferData)
       }
       setMerchant((prev) => {
         if (!prev) return null
-        return {
+        const updated: ApiMerchant = {
           ...prev,
+          ...(data.applicationStatus !== undefined
+            ? { applicationStatus: data.applicationStatus as ApiMerchant['applicationStatus'] }
+            : {}),
+          ...(data.currentStep !== undefined ? { currentStep: data.currentStep } : {}),
+          ...(data.accountMode !== undefined ? { accountMode: data.accountMode } : {}),
+          ...(data.trial !== undefined ? { trial: data.trial } : {}),
+          ...(data.setupStatus !== undefined ? { setupStatus: data.setupStatus } : {}),
+          ...(data.refId !== undefined ? { refId: data.refId } : {}),
           ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
           ...(data.hideOfferAndLedger !== undefined ? { hideOfferAndLedger: data.hideOfferAndLedger } : {}),
           ...(data.offer ? { offer: data.offer as OfferData } : {}),
         }
+        setStoredMerchant(updated)
+        return updated
       })
+      void refreshMerchant()
       playMessageSound('urgent')
+      const statusLabel = data.accountMode
+        ? data.accountMode.toUpperCase()
+        : data.applicationStatus
+          ? data.applicationStatus.replace('_', ' ').toUpperCase()
+          : 'UPDATED'
       addToast(
         'Application Status Updated',
-        `Your status is now "${data.applicationStatus.replace('_', ' ').toUpperCase()}".`,
+        `Your status is now "${statusLabel}".`,
         'success'
       )
     })
@@ -360,7 +379,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubRead()
       unsubLabels()
     }
-  }, [token, addToast, refreshStatus, refreshMessages])
+  }, [token, addToast, refreshStatus, refreshMerchant, refreshMessages])
 
   const register = async (payload: {
     fullName: string

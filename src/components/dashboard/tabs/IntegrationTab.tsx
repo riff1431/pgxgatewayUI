@@ -59,7 +59,7 @@ const ONBOARDING_MILESTONES = [
 ]
 
 export default function IntegrationTab() {
-  const { merchant } = useAuth()
+  const { merchant, refreshMerchant } = useAuth()
   const { t } = useTranslation()
   const [loading, setLoading] = useState(true)
   const [setupData, setSetupData] = useState<SetupStatusResponse | null>(null)
@@ -101,7 +101,10 @@ export default function IntegrationTab() {
   const loadStatus = async () => {
     try {
       setError(null)
-      const data = await fetchMerchantSetupStatus()
+      const [data] = await Promise.all([
+        fetchMerchantSetupStatus(),
+        refreshMerchant().catch(() => {}),
+      ])
       setSetupData(data)
       setWebsiteDomain(data.websiteDomain || '')
       setGitRepoUrl(data.gitRepoUrl || '')

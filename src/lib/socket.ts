@@ -52,8 +52,27 @@ export function disconnectSocket(): void {
 }
 
 // Event Listeners with Cleanup Callback
+export interface ApplicationUpdatePayload {
+  applicationStatus?: string
+  currentStep?: number
+  offer?: unknown
+  avatarUrl?: string
+  hideOfferAndLedger?: boolean
+  accountMode?: 'trial' | 'live' | 'suspended'
+  trial?: {
+    isActive: boolean
+    startedAt?: string
+    expiresAt?: string
+    trialDurationHours?: number
+    status: 'none' | 'active' | 'expired' | 'converted'
+    maxTestAmount?: number
+  }
+  setupStatus?: string
+  refId?: string
+}
+
 export function subscribeToApplicationUpdate(
-  callback: (data: { applicationStatus: string; currentStep: number; offer?: unknown }) => void
+  callback: (data: ApplicationUpdatePayload) => void
 ): () => void {
   const s = socket || initSocketConnection()
   s.on('application:updated', callback)
