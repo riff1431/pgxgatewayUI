@@ -20,6 +20,8 @@ import {
 } from 'lucide-react'
 import {
   createDefaultStripeRotatorState,
+  DEFAULT_STRIPE_BLOCKED_COUNTRIES,
+  DEFAULT_STRIPE_COUNTRY_BLOCK_MESSAGE,
   createDefaultUltimateState,
   createDefaultWalletBridgeState,
   fetchPlatformSettings,
@@ -118,6 +120,18 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
   const [stripeRotatorState, setStripeRotatorState] = useState<StripeRotatorSettingsResponse>(() =>
     createDefaultStripeRotatorState()
   )
+  const [blockedCountriesInput, setBlockedCountriesInput] = useState<string>(() =>
+    DEFAULT_STRIPE_BLOCKED_COUNTRIES.join(', ')
+  )
+  const parseBlockedCountryCodes = (raw: string) =>
+    Array.from(
+      new Set(
+        raw
+          .split(/[^a-zA-Z]+/)
+          .map((c) => c.trim().toUpperCase())
+          .filter((c) => /^[A-Z]{2}$/.test(c))
+      )
+    )
   const [checkingRotatorHealth, setCheckingRotatorHealth] = useState(false)
   const [sendingTestAlert, setSendingTestAlert] = useState(false)
   const [rotatorHealth, setRotatorHealth] = useState<StripeRotatorHealthResponse | null>(null)
@@ -178,7 +192,9 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
       setPaygateState(mapWalletBridgeResponseToState('paygate', data.paygate))
       setCard2cryptoState(mapWalletBridgeResponseToState('card2crypto', data.card2crypto))
       setUltimateState(createDefaultUltimateState(data.ultimate))
-      setStripeRotatorState(createDefaultStripeRotatorState(data.stripeRotator))
+      const nextRotator = createDefaultStripeRotatorState(data.stripeRotator)
+      setStripeRotatorState(nextRotator)
+      setBlockedCountriesInput((nextRotator.blockedCountries || DEFAULT_STRIPE_BLOCKED_COUNTRIES).join(', '))
       if (data.payeasy) {
         setPayeasyEnabled(Boolean(data.payeasy.enabled))
         setPayeasyConfigured(Boolean(data.payeasy.isConfigured))
@@ -248,6 +264,10 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
           healthMonitorEnabled: stripeRotatorState.healthMonitorEnabled,
           alertEmail: stripeRotatorState.alertEmail,
           alertCooldownMinutes: stripeRotatorState.alertCooldownMinutes,
+          countryBlockingEnabled: stripeRotatorState.countryBlockingEnabled ?? true,
+          blockedCountries: parseBlockedCountryCodes(blockedCountriesInput),
+          countryBlockMessage:
+            stripeRotatorState.countryBlockMessage || DEFAULT_STRIPE_COUNTRY_BLOCK_MESSAGE,
           enabledBuiltInBridges: stripeRotatorState.enabledBuiltInBridges,
           builtInWeights: stripeRotatorState.builtInWeights,
           customBridges: stripeRotatorState.customBridges,
@@ -298,7 +318,9 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
         setUltimateState(createDefaultUltimateState(updated.ultimate))
       }
       if (updated?.stripeRotator) {
-        setStripeRotatorState(createDefaultStripeRotatorState(updated.stripeRotator))
+        const nextRotator = createDefaultStripeRotatorState(updated.stripeRotator)
+        setStripeRotatorState(nextRotator)
+        setBlockedCountriesInput((nextRotator.blockedCountries || DEFAULT_STRIPE_BLOCKED_COUNTRIES).join(', '))
       }
       if (updated?.payeasy) {
         setPayeasyEnabled(Boolean(updated.payeasy.enabled))
@@ -1303,6 +1325,64 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
               </div>
             </div>
 
+            {/* Stripe Country Geo-Block Before Checkout */}
+            <div className="p-4 rounded-2xl bg-[#040819] border border-rose-500/30 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-rose-200">
+                    Stripe Country Geo-Block (Pre-Checkout Fraud Protection)
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Blocks visitors from Stripe-unsupported or high-risk countries (including Ecuador EC) before they ever reach Stripe Checkout. Synced automatically to Bridge #1 &amp; Bridge #2.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-bold text-rose-200 cursor-pointer shrink-0 self-start sm:self-auto">
+                  <input
+                    type="checkbox"
+                    checked={stripeRotatorState.countryBlockingEnabled ?? true}
+                    onChange={(e) =>
+                      setStripeRotatorState((prev) => ({
+                        ...prev,
+                        countryBlockingEnabled: e.target.checked,
+                      }))
+                    }
+                    className="accent-rose-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Block Enabled</span>
+                </label>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 block">
+                  Blocked ISO-2 Country Codes <span className="text-slate-500">(comma-separated, e.g. EC, CU, IR, RU, VE...)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={blockedCountriesInput}
+                  onChange={(e) => setBlockedCountriesInput(e.target.value)}
+                  onBlur={() => {
+                    const parsed = parseBlockedCountryCodes(blockedCountriesInput)
+                    setStripeRotatorState((prev) => ({ ...prev, blockedCountries: parsed }))
+                    setBlockedCountriesInput(parsed.join(', '))
+                  }}
+                  placeholder="EC, CU, IR, KP, SY, RU, BY..."
+                  className="w-full px-3 py-2 rounded-xl bg-[#060b20] border border-rose-500/30 text-white text-xs font-mono focus:outline-none focus:border-rose-400"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-400 block">Customer Rejection Message</label>
+                <input
+                  type="text"
+                  value={stripeRotatorState.countryBlockMessage || DEFAULT_STRIPE_COUNTRY_BLOCK_MESSAGE}
+                  onChange={(e) =>
+                    setStripeRotatorState((prev) => ({ ...prev, countryBlockMessage: e.target.value }))
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-[#060b20] border border-rose-500/30 text-white text-xs focus:outline-none focus:border-rose-400"
+                />
+              </div>
+            </div>
+
             {/* Built-in Stripe Bridges Pool */}
             <div className="space-y-2.5">
               <div className="text-xs font-bold text-white">Built-in Stripe Bridges</div>
@@ -1736,7 +1816,7 @@ export default function PlatformSettingsTab({ onSuccessToast, onErrorToast }: Pl
               E-Commerce Bridge Stripe Keys (Database Stored)
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Stored in MongoDB and pulled automatically by Bridge #2 (pgxleads.shop) and Bridge #7 (zenvoradigital.shop) without editing container .env files.
+              Stored in MongoDB and pulled automatically by Bridge #1 (pgxmarketplace.shop), Bridge #2 (pgxleads.shop), and Bridge #7 (zenvoradigital.shop) without editing container .env files.
             </p>
           </div>
         </div>

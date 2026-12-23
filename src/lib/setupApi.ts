@@ -294,6 +294,9 @@ export interface StripeRotatorSettingsPayload {
   healthMonitorEnabled?: boolean
   alertEmail?: string
   alertCooldownMinutes?: number
+  countryBlockingEnabled?: boolean
+  blockedCountries?: string[]
+  countryBlockMessage?: string
   enabledBuiltInBridges?: BuiltInStripeBridgeId[]
   builtInWeights?: Partial<Record<BuiltInStripeBridgeId, number>>
   customBridges?: StripeRotatorCustomBridge[]
@@ -306,6 +309,9 @@ export interface StripeRotatorSettingsResponse {
   healthMonitorEnabled: boolean
   alertEmail: string
   alertCooldownMinutes: number
+  countryBlockingEnabled?: boolean
+  blockedCountries?: string[]
+  countryBlockMessage?: string
   enabledBuiltInBridges: BuiltInStripeBridgeId[]
   builtInWeights: Record<BuiltInStripeBridgeId, number>
   builtInStatus?: Record<
@@ -349,6 +355,17 @@ export interface StripeRotatorHealthResponse {
   }>
 }
 
+export const DEFAULT_STRIPE_BLOCKED_COUNTRIES = [
+  'EC', 'CU', 'IR', 'KP', 'SY', 'RU', 'BY', 'AF', 'IQ', 'YE', 'LY', 'SD', 'SS', 'SO',
+  'MM', 'ZW', 'CF', 'CD', 'CG', 'ER', 'ML', 'NE', 'BF', 'BI', 'TD', 'GN', 'GW', 'LR',
+  'SL', 'VE', 'BO', 'PY', 'GT', 'HN', 'NI', 'SV', 'HT', 'GY', 'SR', 'BZ', 'JM', 'DO',
+  'NG', 'GH', 'CM', 'CI', 'SN', 'TG', 'BJ', 'PK', 'BD', 'NP', 'LK', 'UZ', 'TM', 'TJ',
+  'KG', 'KH', 'LA', 'MV',
+]
+
+export const DEFAULT_STRIPE_COUNTRY_BLOCK_MESSAGE =
+  'Your country is not approved to use Stripe for credit card payments. Please ask host for another payment method.'
+
 export function createDefaultStripeRotatorState(
   res?: StripeRotatorSettingsResponse
 ): StripeRotatorSettingsResponse {
@@ -359,9 +376,14 @@ export function createDefaultStripeRotatorState(
     healthMonitorEnabled: res?.healthMonitorEnabled ?? true,
     alertEmail: res?.alertEmail?.trim() || 'Register@pgxgateway.com',
     alertCooldownMinutes: res?.alertCooldownMinutes ?? 30,
+    countryBlockingEnabled: res?.countryBlockingEnabled ?? true,
+    blockedCountries: Array.isArray(res?.blockedCountries)
+      ? res.blockedCountries
+      : DEFAULT_STRIPE_BLOCKED_COUNTRIES,
+    countryBlockMessage: res?.countryBlockMessage?.trim() || DEFAULT_STRIPE_COUNTRY_BLOCK_MESSAGE,
     enabledBuiltInBridges: Array.isArray(res?.enabledBuiltInBridges)
       ? res.enabledBuiltInBridges
-      : ['leads', 'zenvora'],
+      : ['marketplace', 'leads'],
     builtInWeights: {
       marketplace: res?.builtInWeights?.marketplace ?? 1,
       leads: res?.builtInWeights?.leads ?? 1,
